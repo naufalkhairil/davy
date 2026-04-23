@@ -1,9 +1,0 @@
-tables:
-  - name: transactions
-    partition_col: txn_date
-    pk_col: txn_id
-    amount_col: amount
-    metrics:
-      row_count:    { warn: 0.01, fail: 0.05 }
-      total_amount: { warn: 0.001, fail: 0.01 }
-      null_count:   { warn: 0, fail: 0 }

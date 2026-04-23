@@ -1,0 +1,19 @@
+services:
+  postgres_registry:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: davy
+      POSTGRES_USER: davy
+      POSTGRES_PASSWORD: davy
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./schema.sql:/docker-entrypoint-initdb.d/01_schema.sql
+      - ./dev/registry_seed.sql:/docker-entrypoint-initdb.d/02_seed.sql
+    networks:
+      - davy_network
+
+networks:
+  davy_network:
+    driver: bridge
+    name: davy_network
