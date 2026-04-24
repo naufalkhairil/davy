@@ -22,9 +22,7 @@ const emptyPair = (): PairRow => ({
   date_start: "", date_end: "",
 });
 
-const inputCls = "border border-gray-200 dark:border-gray-600 rounded-lg px-2 py-1.5 text-sm w-full focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-800 dark:text-gray-100";
-const selectCls = `${inputCls} cursor-pointer`;
-const labelCls = "block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1";
+const labelCls = "block text-xs font-black uppercase tracking-wide mb-1";
 
 export default function ValidationPage() {
   const { connections, fetch } = useConnStore();
@@ -42,6 +40,8 @@ export default function ValidationPage() {
   const [schemaCache, setSchemaCache] = useState<Record<string, SchemaColumn[]>>({});
   const [openSchema, setOpenSchema] = useState<string | null>(null);
   const [loadingTables, setLoadingTables] = useState<{ src: boolean; tgt: boolean }>({ src: false, tgt: false });
+  const [schemaLoading, setSchemaLoading] = useState<Record<string, boolean>>({});
+  const [schemaFailed, setSchemaFailed] = useState<Record<string, boolean>>({});
 
   useEffect(() => { fetch(); }, [fetch]);
 
@@ -56,9 +56,6 @@ export default function ValidationPage() {
 
   const handleSrcConn = (id: string) => { setSrcId(id); loadTables(id, "src"); };
   const handleTgtConn = (id: string) => { setTgtId(id); loadTables(id, "tgt"); };
-
-  const [schemaLoading, setSchemaLoading] = useState<Record<string, boolean>>({});
-  const [schemaFailed, setSchemaFailed] = useState<Record<string, boolean>>({});
 
   const updatePair = (i: number, k: keyof PairRow, v: string) =>
     setPairs(p => p.map((r, j) => j === i ? { ...r, [k]: v } : r));
@@ -79,7 +76,6 @@ export default function ValidationPage() {
     }
   };
 
-  // Auto-fetch schema when a table is selected so column dropdowns populate immediately
   const handleTableSelect = (i: number, side: "src" | "tgt", table: string) => {
     updatePair(i, side === "src" ? "src_table" : "tgt_table", table);
     if (!table) return;
@@ -137,20 +133,22 @@ export default function ValidationPage() {
 
   return (
     <div className="space-y-6">
-      {/* Step 1: Connections */}
-      <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm p-6">
-        <h2 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-4 uppercase tracking-wide">1 — Select Connections</h2>
+      {/* Step 1 */}
+      <div className="nb-card p-6">
+        <h2 className="text-xs font-black uppercase tracking-widest mb-4 pb-2" style={{ color: "var(--text-muted)", borderBottom: "2px solid var(--border)" }}>
+          1 — Select Connections
+        </h2>
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className={labelCls}>Source Connection</label>
-            <select className={selectCls} value={srcId} onChange={e => handleSrcConn(e.target.value)}>
+            <label className={labelCls} style={{ color: "var(--text-muted)" }}>Source Connection</label>
+            <select className="nb-input" value={srcId} onChange={e => handleSrcConn(e.target.value)}>
               <option value="">Select…</option>
               {connections.map(c => <option key={c.id} value={c.id}>{c.name} ({c.type})</option>)}
             </select>
           </div>
           <div>
-            <label className={labelCls}>Target Connection</label>
-            <select className={selectCls} value={tgtId} onChange={e => handleTgtConn(e.target.value)}>
+            <label className={labelCls} style={{ color: "var(--text-muted)" }}>Target Connection</label>
+            <select className="nb-input" value={tgtId} onChange={e => handleTgtConn(e.target.value)}>
               <option value="">Select…</option>
               {connections.map(c => <option key={c.id} value={c.id}>{c.name} ({c.type})</option>)}
             </select>
@@ -158,12 +156,14 @@ export default function ValidationPage() {
         </div>
       </div>
 
-      {/* Step 2: Table pairs */}
+      {/* Step 2 */}
       {srcId && tgtId && (
-        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm p-6">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wide">2 — Configure Table Pairs</h2>
-            <button onClick={addPair} className="text-xs text-blue-600 border border-blue-200 dark:border-blue-800 px-3 py-1.5 rounded-lg hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors">
+        <div className="nb-card p-6">
+          <div className="flex items-center justify-between mb-4 pb-2" style={{ borderBottom: "2px solid var(--border)" }}>
+            <h2 className="text-xs font-black uppercase tracking-widest" style={{ color: "var(--text-muted)" }}>
+              2 — Configure Table Pairs
+            </h2>
+            <button onClick={addPair} className="nb-btn text-xs px-3 py-1.5 rounded-md font-black" style={{ background: "var(--pastel-purple)", color: "var(--text)" }}>
               + Add Pair
             </button>
           </div>
@@ -174,47 +174,45 @@ export default function ValidationPage() {
               const srcSchemaKey = `${srcId}:${p.src_table}`;
               const tgtSchemaKey = `${tgtId}:${p.tgt_table}`;
               return (
-                <div key={i} className="border border-gray-100 dark:border-gray-700 rounded-lg p-4 space-y-3">
-                  {/* Header */}
+                <div key={i} className="nb-pair p-4 space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">Pair {i + 1}</span>
+                    <span className="text-xs font-black uppercase tracking-widest" style={{ color: "var(--accent)" }}>Pair {i + 1}</span>
                     {pairs.length > 1 && (
-                      <button onClick={() => removePair(i)} className="text-xs text-red-500 hover:text-red-700">Remove</button>
+                      <button onClick={() => removePair(i)} className="nb-btn text-xs px-2 py-1 rounded font-black text-white" style={{ background: "var(--danger)", borderColor: "var(--danger)" }}>Remove</button>
                     )}
                   </div>
 
-                  {/* Table selectors */}
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className={labelCls}>Source Table</label>
-                      <select className={selectCls} value={p.src_table} onChange={e => handleTableSelect(i, "src", e.target.value)}>
+                      <label className={labelCls} style={{ color: "var(--text-muted)" }}>Source Table</label>
+                      <select className="nb-input" value={p.src_table} onChange={e => handleTableSelect(i, "src", e.target.value)}>
                         <option value="">{loadingTables.src ? "Loading…" : "Select table…"}</option>
                         {srcTables.map(t => <option key={t} value={t}>{t}</option>)}
                       </select>
                       {p.src_table && (
-                        <button onClick={() => fetchSchemaFor(srcId, p.src_table)} className="text-xs text-blue-600 hover:underline mt-1">
-                          {openSchema === srcSchemaKey ? "Hide schema" : "View schema"}
+                        <button onClick={() => fetchSchemaFor(srcId, p.src_table)} className="text-xs font-bold mt-1" style={{ color: "var(--accent)" }}>
+                          {openSchema === srcSchemaKey ? "▲ Hide schema" : "▼ View schema"}
                         </button>
                       )}
                       {openSchema === srcSchemaKey && schemaCache[srcSchemaKey] && (
-                        <div className="mt-1 bg-gray-50 dark:bg-gray-800 rounded-lg p-2">
+                        <div className="mt-1 nb-card-sm p-2" style={{ background: "var(--card)" }}>
                           <SchemaPreview columns={schemaCache[srcSchemaKey]} />
                         </div>
                       )}
                     </div>
                     <div>
-                      <label className={labelCls}>Target Table</label>
-                      <select className={selectCls} value={p.tgt_table} onChange={e => handleTableSelect(i, "tgt", e.target.value)}>
+                      <label className={labelCls} style={{ color: "var(--text-muted)" }}>Target Table</label>
+                      <select className="nb-input" value={p.tgt_table} onChange={e => handleTableSelect(i, "tgt", e.target.value)}>
                         <option value="">{loadingTables.tgt ? "Loading…" : "Select table…"}</option>
                         {tgtTables.map(t => <option key={t} value={t}>{t}</option>)}
                       </select>
                       {p.tgt_table && (
-                        <button onClick={() => fetchSchemaFor(tgtId, p.tgt_table)} className="text-xs text-blue-600 hover:underline mt-1">
-                          {openSchema === tgtSchemaKey ? "Hide schema" : "View schema"}
+                        <button onClick={() => fetchSchemaFor(tgtId, p.tgt_table)} className="text-xs font-bold mt-1" style={{ color: "var(--accent)" }}>
+                          {openSchema === tgtSchemaKey ? "▲ Hide schema" : "▼ View schema"}
                         </button>
                       )}
                       {openSchema === tgtSchemaKey && schemaCache[tgtSchemaKey] && (
-                        <div className="mt-1 bg-gray-50 dark:bg-gray-800 rounded-lg p-2">
+                        <div className="mt-1 nb-card-sm p-2" style={{ background: "var(--card)" }}>
                           <SchemaPreview columns={schemaCache[tgtSchemaKey]} />
                         </div>
                       )}
@@ -224,63 +222,57 @@ export default function ValidationPage() {
                   {/* PK */}
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className={labelCls}>PK Column</label>
-                      <ColSelect cls={selectCls} value={p.pk_col} onChange={v => updatePair(i, "pk_col", v)} cols={schemaCache[srcSchemaKey]} loading={schemaLoading[srcSchemaKey]} failed={schemaFailed[srcSchemaKey]} />
+                      <label className={labelCls} style={{ color: "var(--text-muted)" }}>PK Column</label>
+                      <ColSelect value={p.pk_col} onChange={v => updatePair(i, "pk_col", v)} cols={schemaCache[srcSchemaKey]} loading={schemaLoading[srcSchemaKey]} failed={schemaFailed[srcSchemaKey]} />
                     </div>
                     <div>
                       <div className="flex items-center gap-2 mb-1">
-                        <label className={labelCls.replace("mb-1", "")}>Target PK</label>
-                        <button type="button" onClick={() => toggleOverride(i, "pk")} className={`text-xs px-2 py-0.5 rounded-full border transition-colors ${ov.pk ? "bg-blue-600 text-white border-blue-600" : "border-gray-300 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-blue-400"}`}>
-                          {ov.pk ? "custom ✓" : "same as src"}
-                        </button>
+                        <label className="text-xs font-black uppercase tracking-wide" style={{ color: "var(--text-muted)" }}>Target PK</label>
+                        <OverrideToggle active={ov.pk} onClick={() => toggleOverride(i, "pk")} />
                       </div>
-                      {ov.pk && <ColSelect cls={selectCls} value={p.tgt_pk_col} onChange={v => updatePair(i, "tgt_pk_col", v)} cols={schemaCache[tgtSchemaKey]} loading={schemaLoading[tgtSchemaKey]} failed={schemaFailed[tgtSchemaKey]} />}
+                      {ov.pk && <ColSelect value={p.tgt_pk_col} onChange={v => updatePair(i, "tgt_pk_col", v)} cols={schemaCache[tgtSchemaKey]} loading={schemaLoading[tgtSchemaKey]} failed={schemaFailed[tgtSchemaKey]} />}
                     </div>
                   </div>
 
                   {/* Numeric */}
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className={labelCls}>Numeric Column</label>
-                      <ColSelect cls={selectCls} value={p.numeric_col} onChange={v => updatePair(i, "numeric_col", v)} cols={schemaCache[srcSchemaKey]} loading={schemaLoading[srcSchemaKey]} failed={schemaFailed[srcSchemaKey]} />
+                      <label className={labelCls} style={{ color: "var(--text-muted)" }}>Numeric Column</label>
+                      <ColSelect value={p.numeric_col} onChange={v => updatePair(i, "numeric_col", v)} cols={schemaCache[srcSchemaKey]} loading={schemaLoading[srcSchemaKey]} failed={schemaFailed[srcSchemaKey]} />
                     </div>
                     <div>
                       <div className="flex items-center gap-2 mb-1">
-                        <label className={labelCls.replace("mb-1", "")}>Target Numeric</label>
-                        <button type="button" onClick={() => toggleOverride(i, "numeric")} className={`text-xs px-2 py-0.5 rounded-full border transition-colors ${ov.numeric ? "bg-blue-600 text-white border-blue-600" : "border-gray-300 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-blue-400"}`}>
-                          {ov.numeric ? "custom ✓" : "same as src"}
-                        </button>
+                        <label className="text-xs font-black uppercase tracking-wide" style={{ color: "var(--text-muted)" }}>Target Numeric</label>
+                        <OverrideToggle active={ov.numeric} onClick={() => toggleOverride(i, "numeric")} />
                       </div>
-                      {ov.numeric && <ColSelect cls={selectCls} value={p.tgt_numeric_col} onChange={v => updatePair(i, "tgt_numeric_col", v)} cols={schemaCache[tgtSchemaKey]} loading={schemaLoading[tgtSchemaKey]} failed={schemaFailed[tgtSchemaKey]} />}
+                      {ov.numeric && <ColSelect value={p.tgt_numeric_col} onChange={v => updatePair(i, "tgt_numeric_col", v)} cols={schemaCache[tgtSchemaKey]} loading={schemaLoading[tgtSchemaKey]} failed={schemaFailed[tgtSchemaKey]} />}
                     </div>
                   </div>
 
                   {/* Date */}
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className={labelCls}>Date Column <span className="text-gray-400 font-normal">(optional)</span></label>
-                      <ColSelect cls={selectCls} value={p.date_col} onChange={v => updatePair(i, "date_col", v)} cols={schemaCache[srcSchemaKey]} loading={schemaLoading[srcSchemaKey]} failed={schemaFailed[srcSchemaKey]} optional />
+                      <label className={labelCls} style={{ color: "var(--text-muted)" }}>Date Column <span className="font-normal normal-case">(optional)</span></label>
+                      <ColSelect value={p.date_col} onChange={v => updatePair(i, "date_col", v)} cols={schemaCache[srcSchemaKey]} loading={schemaLoading[srcSchemaKey]} failed={schemaFailed[srcSchemaKey]} optional />
                     </div>
                     <div>
                       <div className="flex items-center gap-2 mb-1">
-                        <label className={labelCls.replace("mb-1", "")}>Target Date</label>
-                        <button type="button" onClick={() => toggleOverride(i, "date")} className={`text-xs px-2 py-0.5 rounded-full border transition-colors ${ov.date ? "bg-blue-600 text-white border-blue-600" : "border-gray-300 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-blue-400"}`}>
-                          {ov.date ? "custom ✓" : "same as src"}
-                        </button>
+                        <label className="text-xs font-black uppercase tracking-wide" style={{ color: "var(--text-muted)" }}>Target Date</label>
+                        <OverrideToggle active={ov.date} onClick={() => toggleOverride(i, "date")} />
                       </div>
-                      {ov.date && <ColSelect cls={selectCls} value={p.tgt_date_col} onChange={v => updatePair(i, "tgt_date_col", v)} cols={schemaCache[tgtSchemaKey]} loading={schemaLoading[tgtSchemaKey]} failed={schemaFailed[tgtSchemaKey]} optional />}
+                      {ov.date && <ColSelect value={p.tgt_date_col} onChange={v => updatePair(i, "tgt_date_col", v)} cols={schemaCache[tgtSchemaKey]} loading={schemaLoading[tgtSchemaKey]} failed={schemaFailed[tgtSchemaKey]} optional />}
                     </div>
                   </div>
 
                   {p.date_col && (
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className={labelCls}>Date Start</label>
-                        <input className={inputCls} type="date" value={p.date_start} onChange={e => updatePair(i, "date_start", e.target.value)} />
+                        <label className={labelCls} style={{ color: "var(--text-muted)" }}>Date Start</label>
+                        <input className="nb-input" type="date" value={p.date_start} onChange={e => updatePair(i, "date_start", e.target.value)} />
                       </div>
                       <div>
-                        <label className={labelCls}>Date End</label>
-                        <input className={inputCls} type="date" value={p.date_end} onChange={e => updatePair(i, "date_end", e.target.value)} />
+                        <label className={labelCls} style={{ color: "var(--text-muted)" }}>Date End</label>
+                        <input className="nb-input" type="date" value={p.date_end} onChange={e => updatePair(i, "date_end", e.target.value)} />
                       </div>
                     </div>
                   )}
@@ -289,38 +281,42 @@ export default function ValidationPage() {
             })}
           </div>
 
-          <div className="mt-4">
-            <button onClick={runAll} disabled={running || !canRun}
-              className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-medium px-5 py-2 rounded-lg transition-colors">
-              {running ? "Running…" : "Run Validation"}
+          <div className="mt-5">
+            <button
+              onClick={runAll}
+              disabled={running || !canRun}
+              className="nb-btn px-6 py-2.5 text-sm text-white rounded-lg font-black"
+              style={{ background: "var(--accent)" }}
+            >
+              {running ? "Running…" : "▶ Run Validation"}
             </button>
             {running && (
               <div className="mt-3 max-w-sm">
-                <div className="flex justify-between text-xs text-gray-400 mb-1">
+                <div className="flex justify-between text-xs font-bold mb-1" style={{ color: "var(--text-muted)" }}>
                   <span>Running validations…</span><span>{Math.round(progress)}%</span>
                 </div>
-                <div className="h-1.5 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
-                  <div className="h-full bg-blue-600 rounded-full transition-all duration-300" style={{ width: `${progress}%` }} />
+                <div className="h-3 rounded-sm overflow-hidden" style={{ background: "#d0d0e8", border: "2px solid var(--border)" }}>
+                  <div className="h-full transition-all duration-300" style={{ width: `${progress}%`, background: "var(--accent)" }} />
                 </div>
               </div>
             )}
             {error && (
-              <div className="mt-3 flex items-start gap-2 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg px-4 py-3 max-w-2xl">
-                <span className="text-red-500 mt-0.5 flex-shrink-0">✗</span>
-                <p className="text-sm text-red-700 dark:text-red-400 font-mono break-all">{error}</p>
-                <button onClick={() => setError(null)} className="ml-auto text-red-400 hover:text-red-600 flex-shrink-0 text-lg leading-none">×</button>
+              <div className="mt-3 nb-card-sm flex items-start gap-2 px-4 py-3 max-w-2xl" style={{ background: "#fee2e2", borderColor: "var(--danger)" }}>
+                <span className="font-black flex-shrink-0" style={{ color: "var(--danger)" }}>✗</span>
+                <p className="text-sm font-mono break-all" style={{ color: "var(--danger)" }}>{error}</p>
+                <button onClick={() => setError(null)} className="ml-auto font-black text-lg leading-none flex-shrink-0" style={{ color: "var(--danger)" }}>×</button>
               </div>
             )}
           </div>
         </div>
       )}
 
-      {/* Step 3: Results */}
+      {/* Step 3 */}
       {results && (
-        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm p-6">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wide">3 — Results</h2>
-            <span className="text-xs text-gray-400">Saved to Reports</span>
+        <div className="nb-card p-6">
+          <div className="flex items-center justify-between mb-4 pb-2" style={{ borderBottom: "2px solid var(--border)" }}>
+            <h2 className="text-xs font-black uppercase tracking-widest" style={{ color: "var(--text-muted)" }}>3 — Results</h2>
+            <span className="text-xs font-bold" style={{ color: "var(--text-muted)" }}>Saved to Reports</span>
           </div>
           <ValidationResults results={results} />
         </div>
@@ -329,26 +325,40 @@ export default function ValidationPage() {
   );
 }
 
-function ColSelect({ cls, value, onChange, cols, optional, loading, failed }: {
-  cls: string; value: string; onChange: (v: string) => void;
+function OverrideToggle({ active, onClick }: { active: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="nb-btn text-xs px-2 py-0.5 rounded font-black"
+      style={{
+        background: active ? "var(--accent)" : "#fff",
+        color: active ? "#fff" : "#6b6b8a",
+        borderColor: active ? "var(--accent)" : "var(--border)",
+      }}
+    >
+      {active ? "custom ✓" : "same as src"}
+    </button>
+  );
+}
+
+function ColSelect({ value, onChange, cols, optional, loading, failed }: {
+  value: string; onChange: (v: string) => void;
   cols?: { column_name: string }[]; optional?: boolean;
   loading?: boolean; failed?: boolean;
 }) {
-  if (loading) {
-    return <select className={cls} disabled><option>Loading columns…</option></select>;
-  }
+  if (loading) return <select className="nb-input" disabled><option>Loading columns…</option></select>;
   if (cols?.length) {
     return (
-      <select className={cls} value={value} onChange={e => onChange(e.target.value)}>
+      <select className="nb-input" value={value} onChange={e => onChange(e.target.value)}>
         {optional && <option value="">— none —</option>}
         {!optional && <option value="">Select column…</option>}
         {cols.map(c => <option key={c.column_name} value={c.column_name}>{c.column_name}</option>)}
       </select>
     );
   }
-  // failed or no schema yet — free text input
   return (
-    <input className={cls} value={value} onChange={e => onChange(e.target.value)}
+    <input className="nb-input" value={value} onChange={e => onChange(e.target.value)}
       placeholder={failed ? "Schema timed out — type column name" : optional ? "optional" : "e.g. id"} />
   );
 }

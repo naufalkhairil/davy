@@ -9,26 +9,35 @@ export default function RunDetailPage() {
   const run = runs.find(r => r.id === id);
 
   if (!run) return (
-    <div className="text-center py-16 text-gray-400">
+    <div className="text-center py-16 font-bold" style={{ color: "var(--text-muted)" }}>
       <p className="mb-4">Run not found.</p>
-      <button onClick={() => navigate("/")} className="text-blue-600 hover:underline text-sm">← Back to Overview</button>
+      <button onClick={() => navigate("/")} className="nb-btn px-4 py-2 text-sm rounded-lg font-black" style={{ background: "var(--accent)", color: "#fff" }}>
+        ← Back to Overview
+      </button>
     </div>
   );
 
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-4">
-        <button onClick={() => navigate("/")} className="text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 flex items-center gap-1">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="w-4 h-4"><polyline points="15 18 9 12 15 6"/></svg>
+        <button
+          onClick={() => navigate("/")}
+          className="nb-btn text-sm px-3 py-1.5 rounded-md font-black flex items-center gap-1"
+          style={{ background: "#fff", color: "#1a1a2e" }}
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} className="w-4 h-4"><polyline points="15 18 9 12 15 6"/></svg>
           Overview
         </button>
-        <span className="text-gray-300 dark:text-gray-600">|</span>
-        <span className="text-sm text-gray-500 dark:text-gray-400">{new Date(run.runAt).toLocaleString()}</span>
-        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${run.passed ? "bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-400" : "bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-400"}`}>
-          {run.passed ? "Passed" : "Failed"}
+        <span className="text-sm font-bold" style={{ color: "var(--text-muted)" }}>{new Date(run.runAt).toLocaleString()}</span>
+        <span className="nb-badge" style={{
+          background: run.passed ? "var(--badge-pass-bg)" : "var(--badge-fail-bg)",
+          color: run.passed ? "var(--badge-pass-text)" : "var(--badge-fail-text)",
+          borderColor: run.passed ? "var(--badge-pass-text)" : "var(--badge-fail-text)",
+        }}>
+          {run.passed ? "✓ Passed" : "✗ Failed"}
         </span>
       </div>
-      <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm p-6">
+      <div className="nb-card p-6">
         <ValidationResults results={run.results} />
       </div>
     </div>

@@ -5,6 +5,7 @@ import type { Connection } from "../lib/types";
 import * as api from "../lib/api";
 
 const DB_ICON: Record<string, string> = { mysql: "🐬", postgres: "🐘", bigquery: "☁", databricks: "⚡" };
+const DB_COLORS: Record<string, string> = { mysql: "#b45309", postgres: "#4c1d95", bigquery: "#1e40af", databricks: "#991b1b" };
 
 export default function ConnectionsPage() {
   const { connections, loading, fetch } = useConnStore();
@@ -31,62 +32,74 @@ export default function ConnectionsPage() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-gray-500 dark:text-gray-400">{connections.length} connection{connections.length !== 1 ? "s" : ""} configured</p>
+        <p className="text-sm font-bold" style={{ color: "var(--text-muted)" }}>
+          {connections.length} connection{connections.length !== 1 ? "s" : ""} configured
+        </p>
         <button
           onClick={() => { setEditing(null); setShowForm(true); }}
-          className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors"
+          className="nb-btn px-4 py-2 text-sm text-white rounded-lg"
+          style={{ background: "var(--accent)" }}
         >
-          <span>+</span> New Connection
+          + New Connection
         </button>
       </div>
 
       {showForm && (
-        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-6 shadow-sm">
-          <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100 mb-4">{editing ? "Edit Connection" : "New Connection"}</h2>
+        <div className="nb-card p-6">
+          <h2 className="text-base font-black mb-4" style={{ color: "var(--text)" }}>
+            {editing ? "Edit Connection" : "New Connection"}
+          </h2>
           <ConnectionForm connection={editing} onSaved={handleSaved} onCancel={() => { setShowForm(false); setEditing(null); }} />
         </div>
       )}
 
-      <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm overflow-hidden">
+      <div className="nb-card overflow-hidden">
         {loading ? (
-          <div className="p-8 text-center text-sm text-gray-400">Loading…</div>
+          <div className="p-10 text-center font-bold" style={{ color: "var(--text-muted)" }}>Loading…</div>
         ) : connections.length === 0 ? (
-          <div className="p-8 text-center text-sm text-gray-400">No connections yet. Create one to get started.</div>
+          <div className="p-10 text-center font-bold" style={{ color: "var(--text-muted)" }}>
+            No connections yet. Create one to get started.
+          </div>
         ) : (
-          <table className="w-full text-sm">
+          <table className="w-full nb-table">
             <thead>
-              <tr className="border-b border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-800">
-                {["Name", "Type", "Host / Project", "Schema", "Status", ""].map(h => (
-                  <th key={h} className="text-left px-5 py-3 text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide">{h}</th>
-                ))}
+              <tr>
+                {["Name", "Type", "Host / Project", "Schema", "Status", ""].map(h => <th key={h}>{h}</th>)}
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
+            <tbody>
               {connections.map(c => {
                 const tr = testResults[c.id];
                 return (
-                  <tr key={c.id} className="hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
-                    <td className="px-5 py-3.5 font-medium text-gray-900 dark:text-gray-100">{c.name}</td>
-                    <td className="px-5 py-3.5">
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
+                  <tr key={c.id}>
+                    <td className="font-black">{c.name}</td>
+                    <td>
+                      <span
+                        className="nb-badge"
+                        style={{ background: DB_COLORS[c.type] ?? "#e8e8f5", borderColor: "var(--border)", color: "#fff" }}
+                      >
                         {DB_ICON[c.type] ?? "🗄"} {c.type}
                       </span>
                     </td>
-                    <td className="px-5 py-3.5 text-gray-600 dark:text-gray-400">{c.host || c.database}{c.port ? `:${c.port}` : ""}</td>
-                    <td className="px-5 py-3.5 text-gray-600 dark:text-gray-400">{c.schema}</td>
-                    <td className="px-5 py-3.5">
-                      {tr === "loading" && <span className="text-xs text-gray-400">Testing…</span>}
+                    <td className="font-mono text-xs">{c.host || c.database}{c.port ? `:${c.port}` : ""}</td>
+                    <td className="font-mono text-xs">{c.schema}</td>
+                    <td>
+                      {tr === "loading" && <span className="text-xs font-bold" style={{ color: "var(--text-muted)" }}>Testing…</span>}
                       {tr && tr !== "loading" && (
-                        <span className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full ${tr.success ? "bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-400" : "bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-400"}`}>
+                        <span className="nb-badge" style={{
+                          background: tr.success ? "var(--badge-pass-bg)" : "var(--badge-fail-bg)",
+                          color: tr.success ? "var(--badge-pass-text)" : "var(--badge-fail-text)",
+                          borderColor: tr.success ? "var(--badge-pass-text)" : "var(--badge-fail-text)",
+                        }}>
                           {tr.success ? "● Connected" : `● ${tr.error || "Failed"}`}
                         </span>
                       )}
                     </td>
-                    <td className="px-5 py-3.5">
+                    <td>
                       <div className="flex items-center justify-end gap-2">
-                        <button onClick={() => handleTest(c.id)} className="text-xs text-gray-600 dark:text-gray-400 border border-gray-200 dark:border-gray-600 px-3 py-1.5 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">Test</button>
-                        <button onClick={() => { setEditing(c); setShowForm(true); }} className="text-xs text-gray-600 dark:text-gray-400 border border-gray-200 dark:border-gray-600 px-3 py-1.5 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">Edit</button>
-                        <button onClick={() => handleDelete(c.id)} className="text-xs text-red-600 border border-red-100 dark:border-red-900 px-3 py-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors">Delete</button>
+                        <button onClick={() => handleTest(c.id)} className="nb-btn text-xs px-3 py-1.5 rounded-md font-bold" style={{ background: "#fff", color: "#1a1a2e" }}>Test</button>
+                        <button onClick={() => { setEditing(c); setShowForm(true); }} className="nb-btn text-xs px-3 py-1.5 rounded-md font-bold" style={{ background: "#fff", color: "#1a1a2e" }}>Edit</button>
+                        <button onClick={() => handleDelete(c.id)} className="nb-btn text-xs px-3 py-1.5 rounded-md font-bold text-white" style={{ background: "var(--danger)", borderColor: "var(--danger)" }}>Delete</button>
                       </div>
                     </td>
                   </tr>
