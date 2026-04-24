@@ -6,8 +6,8 @@ from internal.repository.connection_repo import ConnectionRepository
 from internal.repository.result_repo import ResultRepository
 
 DEFAULT_METRICS = {
-    "row_count":        {"warn": 0.01,  "fail": 0.05},
-    "total_amount":     {"warn": 0.001, "fail": 0.01},
+    "row_count":        {"warn": 0.01,  "fail": 0},
+    "total_amount":     {"warn": 0.01, "fail": 0},
     "null_count":       {"warn": 0,     "fail": 0},
     "distinct_keys":    {"warn": 0,    "fail": 0}
 }
@@ -79,18 +79,20 @@ class ValidateUseCase:
         errors = []
 
         def _validate_table(table_cfg):
-            name = table_cfg["name"]
+            src_name = table_cfg["source_table"]
+            tgt_name = table_cfg["target_table"]
+            label    = table_cfg.get("label", src_name)
             pk = table_cfg.get("pk_col", "id")
             amount = table_cfg.get("amount_col", "amount")
             partition = table_cfg["partition_col"]
-            snap_a = source.fetch_snapshot(name, partition, pk, amount, date)
-            snap_b = target.fetch_snapshot(name, partition, pk, amount, date)
+            snap_a = source.fetch_snapshot(src_name, partition, pk, amount, date)
+            snap_b = target.fetch_snapshot(tgt_name, partition, pk, amount, date)
             results = _compare(table_cfg, snap_a, snap_b)
-            self._result_repo.save(run_id, date, name, results)
-            return name, results
+            self._result_repo.save(run_id, date, label, results)
+            return label, results
 
         with ThreadPoolExecutor(max_workers=10) as executor:
-            futures = {executor.submit(_validate_table, t): t["name"] for t in table_cfgs}
+            futures = {executor.submit(_validate_table, t): t.get("label", t["source_table"]) for t in table_cfgs}
             for future in as_completed(futures):
                 table_name = futures[future]
                 try:

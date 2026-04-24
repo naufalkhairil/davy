@@ -4,9 +4,14 @@ from .base import BaseConnector
 
 class PostgreSQLConnector(BaseConnector):
     def __init__(self, config: dict):
-        self._dsn = config["dsn"]
+        if "dsn" in config:
+            self._dsn = config["dsn"]
+        else:
+            self._dsn = "postgresql://{user}:{password}@{host}:{port}/{database}".format(**config)
 
     def fetch_snapshot(self, table, partition_col, pk_col, amount_col, date) -> dict:
+        # Use only the last segment — PostgreSQL doesn't support cross-database references
+        table = table.split('.')[-1]
         query = f"""
             SELECT
                 COUNT(*)                                              AS row_count,

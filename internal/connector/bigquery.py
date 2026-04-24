@@ -12,7 +12,7 @@ class BigQueryConnector(BaseConnector):
         self._client = bigquery.Client(project=config["project"], credentials=creds)
 
     def fetch_snapshot(self, table, partition_col, pk_col, amount_col, date) -> dict:
-        full_table = f"{self._dataset}.{table}"
+        full_table = table if '.' in table else f"{self._dataset}.{table}"
         query = f"""
             SELECT
                 COUNT(*)                                              AS row_count,

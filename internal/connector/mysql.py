@@ -7,6 +7,8 @@ class MySQLConnector(BaseConnector):
         self._config = config
 
     def fetch_snapshot(self, table, partition_col, pk_col, amount_col, date) -> dict:
+        # Use only the last segment — MySQL doesn't support 3-part qualified names
+        table = table.split('.')[-1]
         query = f"""
             SELECT
                 COUNT(*)                                              AS row_count,

@@ -58,13 +58,19 @@ def cmd_validate(args):
     target_conn, target_tables = _parse_side(args.target, "target")
 
     # Metrics resolution: target > source > DEFAULT_METRICS
-    target_by_name = {t["name"]: t for t in target_tables}
     table_cfgs = []
-    for src_t in source_tables:
-        name = src_t["name"]
-        tgt_t = target_by_name.get(name, {})
+    for i, src_t in enumerate(source_tables):
+        tgt_t = target_tables[i] if i < len(target_tables) else {}
         metrics = tgt_t.get("metrics") or src_t.get("metrics") or DEFAULT_METRICS
-        table_cfgs.append({**src_t, "metrics": metrics})
+        table_cfgs.append({
+            "source_table": src_t["name"],
+            "target_table": tgt_t.get("name", src_t["name"]),
+            "label": src_t["name"],
+            "partition_col": src_t["partition_col"],
+            "pk_col": src_t.get("pk_col", "id"),
+            "amount_col": src_t.get("amount_col", "amount"),
+            "metrics": metrics,
+        })
 
     dsn = _dsn()
     uc = ValidateUseCase(ConnectionRepository(dsn), ResultRepository(dsn))
