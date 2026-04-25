@@ -1,5 +1,6 @@
 *.json
 *.csv
+*.pat
 
 *venv*
 *__pycache__*
