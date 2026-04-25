@@ -1,142 +1,292 @@
-# Davy — Data Validation Tool
+# Davy v2 — Data Validation Tool
 
-Validates data consistency by comparing aggregated metrics between two database sources. Discrepancies are flagged based on configurable thresholds.
+A web-based tool to validate data consistency between two heterogeneous databases. 
 
-## How it works
+> Currently supports: MySQL, PostgreSQL, BigQuery, and Databricks.
 
-1. Looks up source and target connection configs from a PostgreSQL registry
-2. Runs aggregation SQL (`COUNT`, `SUM`, `MIN`, `MAX`, `NULL count`) on both sources in parallel
-3. Compares metrics and evaluates `PASS / WARN / FAIL` against per-metric thresholds
-4. Stores results in PostgreSQL
+---
 
-## Setup
+## Screenshots
 
-**Prerequisites:** Python 3.11+, PostgreSQL
+#### Overview Page
+![Overview](docs/overview.png)
+
+#### Validations Page
+![Validations](docs/validations.png)
+
+#### Results Page
+![Results](docs/results.png)
+
+---
+
+## Features
+
+- Compare tables across different database types (e.g. MySQL vs PostgreSQL)
+- 5 validation methods: schema, row count, PK integrity, aggregates, null rate
+- Optional date range filter per table pair
+- Schema preview (fetch live column info from connected DB)
+- Generate validation reports in Markdown format
+
+---
+
+## Project Structure
+
+```
+davy/
+├── backend/
+│   ├── main.py                    # FastAPI entry point
+│   ├── storage.py                 # Encrypted connection config storage
+│   ├── requirements.txt
+│   ├── connectors/
+│   │   ├── base.py                # Abstract connector interface
+│   │   ├── mysql.py
+│   │   ├── postgres.py
+│   │   ├── bigquery.py
+│   │   └── databricks.py
+│   ├── validators/
+│   │   ├── row_count.py
+│   │   ├── pk_integrity.py
+│   │   ├── aggregates.py
+│   │   ├── null_rate.py
+│   │   └── schema_compare.py
+│   ├── routers/
+│   │   ├── connections.py         # CRUD + test connection
+│   │   ├── tables.py              # List tables + fetch schema
+│   │   ├── validate.py            # Run all validators
+│   │   └── report.py              # Generate markdown report
+│   └── example_mysql_postgres.py  # Runnable example
+├── frontend/
+│   ├── src/
+│   │   ├── App.tsx                # Router + nav bar
+│   │   ├── main.tsx               # Entry point
+│   │   ├── lib/
+│   │   │   ├── types.ts           # TypeScript interfaces
+│   │   │   └── api.ts             # Axios API client
+│   │   ├── store/
+│   │   │   └── connections.ts     # Zustand connection store
+│   │   ├── pages/
+│   │   │   ├── ConnectionsPage.tsx  # Connection CRUD + test
+│   │   │   └── ValidationPage.tsx   # Full validation workflow
+│   │   └── components/
+│   │       ├── ConnectionForm.tsx    # Dynamic form per DB type
+│   │       ├── SchemaPreview.tsx     # Column/type/nullable table
+│   │       └── ValidationResults.tsx # Summary + detail results
+│   ├── index.html
+│   ├── package.json
+│   └── vite.config.ts
+├── docs/                          # Screenshots and documentation assets
+├── dev/                           # Seed SQLs and test DB docker-compose
+├── secrets/                       # Credentials (not committed)
+└── docker-compose.yml
+```
+
+---
+
+## Getting Started
+
+### Prerequisites
+
+- Python 3.12+
+- Node.js 18+
+- MySQL and/or PostgreSQL running locally (for the example)
+
+### Setup
 
 ```bash
-pip install -r requirements.txt
+# Clone the repo and navigate to project
+cd davy_v2
+
+# Create and activate virtual environment
+python3 -m venv davy_v2_venv
+source davy_v2_venv/bin/activate
+
+# Install backend dependencies
+pip install -r backend/requirements.txt
+
+# Install frontend dependencies
+cd frontend
+npm install
+cd ..
 ```
 
-Create the DB schema (once):
+### Run the API
 
 ```bash
-export REGISTRY_DSN="postgresql://user:pass@localhost:5432/davy"
-psql $REGISTRY_DSN < schema.sql
+cd backend
+uvicorn main:app --reload
 ```
 
-## Usage
+API will be available at `http://localhost:8000`.
+Interactive docs at `http://localhost:8000/docs`.
 
-### Validate
+### Run the Frontend
 
 ```bash
-python davy.py validate \
-  --source pg_source \
-  --target mysql_target \
-  --tables '[
-    {"name": "transactions", "partition_col": "txn_date", "pk_col": "txn_id", "amount_col": "amount"},
-    {"name": "orders",       "partition_col": "order_date", "pk_col": "order_id", "amount_col": "amount",
-     "metrics": {"row_count": {"warn": 0.01, "fail": 0.05}, "null_count": {"warn": 0, "fail": 0}}}
-  ]'
+cd frontend
+npm run dev
 ```
 
-| Flag | Description |
-|---|---|
-| `--date` | Partition date (YYYY-MM-DD). Defaults to today |
-| `--source` | Source connection name from registry |
-| `--target` | Target connection name from registry |
-| `--tables` | JSON array of table configs (see below) |
+UI will be available at `http://localhost:5173`.
 
-**Table config fields:**
+---
 
-| Field | Required | Default | Description |
-|---|---|---|---|
-| `name` | ✓ | — | Table name |
-| `partition_col` | ✓ | — | Column used to filter by date |
-| `pk_col` | | `id` | Primary key column for distinct count |
-| `amount_col` | | `amount` | Numeric column for SUM aggregation |
-| `metrics` | | see below | Per-metric warn/fail thresholds |
+## Frontend
 
-**Default metrics** (applied when `metrics` is omitted):
+Built with React + TypeScript, Tailwind CSS, Zustand, and Axios.
 
-```json
-{
-  "row_count":    { "warn": 0.01,  "fail": 0.05  },
-  "total_amount": { "warn": 0.001, "fail": 0.01  },
-  "null_count":   { "warn": 0,     "fail": 0     }
-}
-```
+### Pages
 
-Thresholds are relative differences (e.g. `0.01` = 1%). Any metric without a threshold entry defaults to `PASS`.
+- **Connections** (`/`) — Create, edit, delete, and test database connections. The form dynamically shows fields based on the selected DB type (MySQL/PG: host/port/user/pass, BigQuery: project/dataset/service account upload, Databricks: host/token/http_path).
+- **Validation** (`/validate`) — Full validation workflow:
+  1. Select source and target connections
+  2. Fetch and select tables (with inline schema preview)
+  3. Configure each table pair (PK column, numeric column, optional date filter)
+  4. Run all 5 validation checks
+  5. View results inline (✅/❌ summary + expandable detail per pair)
+  6. Download markdown report
 
-### Manage connections
+---
 
-```bash
-# Register a connection
-python davy.py connection add --name pg_source --type postgresql --config '{"dsn":"postgresql://user:pass@localhost:5433/source_db"}'
-python davy.py connection add --name mysql_target --type mysql --config '{"host":"localhost","port":3306,"user":"davy","password":"davy","database":"target_db"}'
+## API Endpoints
 
-# List / delete
-python davy.py connection list
-python davy.py connection delete --name pg_source
-```
-
-| `--type` | Required config fields |
-|---|---|
-| `postgresql` | `dsn` |
-| `mysql` | `host`, `port`, `user`, `password`, `database` |
-| `databricks` | `host`, `http_path`, `token` |
-| `bigquery` | `project`, `dataset`, `credentials_json` |
-
-> Store tokens/keys as references to a secrets manager rather than plaintext.
-
-## Adding a connector
-
-1. Subclass `internal/connector/base.py:BaseConnector` and implement `fetch_snapshot`
-2. Register the new type in `internal/connector/factory.py:build_connector`
-
-## Environment variables
-
-| Variable | Description |
-|---|---|
-| `REGISTRY_DSN` | PostgreSQL DSN for the connection registry and result store |
-
-## Local dev (Docker)
-
-Start the registry and example databases:
-
-```bash
-# Start registry first (creates davy_network)
-docker compose up -d
-
-# Start example source/target databases
-docker compose -f docker-compose.dev.yml up -d
-```
-
-| Service | Port | Purpose |
+| Method | Endpoint | Description |
 |---|---|---|
-| `postgres_registry` | 5432 | Registry + result store |
-| `postgres_source` | 5433 | Example source (PostgreSQL) |
-| `mysql_target` | 3306 | Example target (MySQL) |
+| GET | `/connections` | List all saved connections |
+| POST | `/connections` | Create a new connection |
+| PUT | `/connections/{id}` | Update a connection |
+| DELETE | `/connections/{id}` | Delete a connection |
+| POST | `/connections/{id}/test` | Test a connection |
+| GET | `/connections/{id}/tables` | List tables for a connection |
+| GET | `/connections/{id}/tables/{table}/schema` | Fetch table schema |
+| POST | `/validate` | Run validation on table pairs |
+| POST | `/report` | Generate markdown report from results |
 
-Register the dev connections:
+---
+
+## Validation Methods
+
+| # | Method | What it checks |
+|---|---|---|
+| 1 | Schema Comparison | Column names, data types, nullable flags |
+| 2 | Row Count | Total row count match |
+| 3 | PK Integrity | PKs missing in source or target |
+| 4 | Aggregate Checksum | SUM, MIN, MAX, AVG, COUNT(DISTINCT) on numeric column |
+| 5 | Null Rate | Null rate per column within ±0.1% tolerance |
+
+Recommended flow: **Schema → Row Count → PK Integrity → Aggregates → Null Rate**
+
+---
+
+## Connection Config Fields
+
+| Field | MySQL/PG | BigQuery | Databricks |
+|---|---|---|---|
+| name | ✓ | ✓ | ✓ |
+| host | ✓ | — | ✓ |
+| port | ✓ | — | — |
+| database | ✓ | ✓ (project ID) | ✓ |
+| schema | ✓ | ✓ (dataset) | ✓ |
+| username | ✓ | — | token |
+| password | ✓ | — | — |
+| service_account_json | — | ✓ | — |
+| http_path | — | — | ✓ |
+
+Credentials are stored encrypted (Fernet) in `.davy_connections.json` locally.
+
+---
+
+## Example: MySQL vs PostgreSQL
+
+Edit connection credentials in `backend/example_mysql_postgres.py`, then run:
 
 ```bash
-export REGISTRY_DSN="postgresql://davy:davy@localhost:5432/davy"
-
-python davy.py connection add --name pg_source    --type postgresql --config '{"dsn":"postgresql://davy:davy@localhost:5433/source_db"}'
-python davy.py connection add --name mysql_target --type mysql      --config '{"host":"localhost","port":3306,"user":"davy","password":"davy","database":"target_db"}'
+cd backend
+python example_mysql_postgres.py
 ```
 
-Run validation against the example tables:
+This will:
+1. Connect to both databases
+2. Run all 5 validation checks on the `orders` table with a date filter
+3. Save a markdown report as `validation_report_<timestamp>.md`
+
+---
+
+## Validate via API
+
+### 1. Create connections
 
 ```bash
-python davy.py validate \
-  --source pg_source \
-  --target mysql_target \
-  --tables '[
-    {"name": "transactions", "partition_col": "txn_date",  "pk_col": "txn_id",   "amount_col": "amount"},
-    {"name": "orders",       "partition_col": "order_date","pk_col": "order_id", "amount_col": "amount"}
-  ]'
+curl -X POST http://localhost:8000/connections \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "MySQL Source",
+    "type": "mysql",
+    "host": "localhost",
+    "port": 3306,
+    "database": "shop",
+    "schema_name": "shop",
+    "username": "root",
+    "password": "password"
+  }'
 ```
 
-Expected: `transactions` → all **PASS**, `orders` → `row_count` and `null_count` → **FAIL**.
+```bash
+curl -X POST http://localhost:8000/connections \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Postgres Target",
+    "type": "postgres",
+    "host": "localhost",
+    "port": 5432,
+    "database": "shop",
+    "schema_name": "public",
+    "username": "postgres",
+    "password": "password"
+  }'
+```
+
+### 2. Run validation
+
+```bash
+curl -X POST http://localhost:8000/validate \
+  -H "Content-Type: application/json" \
+  -d '{
+    "pairs": [{
+      "src_conn_id": "<mysql-conn-id>",
+      "tgt_conn_id": "<postgres-conn-id>",
+      "src_table": "orders",
+      "tgt_table": "orders",
+      "pk_col": "id",
+      "numeric_col": "revenue",
+      "date_col": "created_at",
+      "date_start": "2024-01-01",
+      "date_end": "2024-12-31"
+    }]
+  }'
+```
+
+### 3. Generate report
+
+Pass the `results` array from the validate response into:
+
+```bash
+curl -X POST http://localhost:8000/report \
+  -H "Content-Type: application/json" \
+  -d '{"results": [<paste results here>]}'
+```
+
+Returns a markdown string ready to save as `.md`.
+
+---
+
+## Security Notes
+
+- Passwords are never returned by the API (stripped from all responses)
+- Credentials are encrypted at rest using Fernet symmetric encryption
+- The encryption key is stored in `.davy.key` — keep this file private and out of version control
+
+Add to `.gitignore`:
+```
+.davy.key
+.davy_connections.json
+```
