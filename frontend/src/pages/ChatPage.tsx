@@ -54,8 +54,6 @@ function ResultComparison({ source, target }: { source: ChatSideInfo; target: Ch
   const srcCols = source.results.length ? Object.keys(source.results[0]) : [];
   const tgtCols = target.results.length ? Object.keys(target.results[0]) : [];
   const commonCols = srcCols.filter(c => tgtCols.includes(c));
-  const onlyInSrc = srcCols.filter(c => !tgtCols.includes(c));
-  const onlyInTgt = tgtCols.filter(c => !srcCols.includes(c));
 
   const rowCountMatch = source.results.length === target.results.length;
   const maxRows = Math.min(source.results.length, target.results.length);
@@ -74,7 +72,7 @@ function ResultComparison({ source, target }: { source: ChatSideInfo; target: Ch
     }
   }
   const matchPct = totalCells ? Math.round((matchedCells / totalCells) * 100) : 0;
-  const allMatch = rowCountMatch && matchPct === 100 && !onlyInSrc.length && !onlyInTgt.length;
+  const allMatch = rowCountMatch && matchPct === 100 && srcCols.length === tgtCols.length;
 
   return (
     <div className="nb-card p-5 space-y-3">
@@ -94,8 +92,8 @@ function ResultComparison({ source, target }: { source: ChatSideInfo; target: Ch
         </div>
         <div className="nb-card px-3 py-2">
           <span className="text-xs font-black block" style={{ color: "var(--text-muted)" }}>Columns</span>
-          <span className="font-black" style={{ color: !onlyInSrc.length && !onlyInTgt.length ? "var(--success, #16a34a)" : "var(--danger, #dc2626)" }}>
-            {commonCols.length} common{onlyInSrc.length ? `, ${onlyInSrc.length} only in src` : ""}{onlyInTgt.length ? `, ${onlyInTgt.length} only in tgt` : ""} {!onlyInSrc.length && !onlyInTgt.length ? "✓" : "✗"}
+          <span className="font-black" style={{ color: srcCols.length === tgtCols.length ? "var(--success, #16a34a)" : "var(--danger, #dc2626)" }}>
+            {srcCols.length} vs {tgtCols.length} {srcCols.length === tgtCols.length ? "✓" : "✗"}
           </span>
         </div>
         <div className="nb-card px-3 py-2">
