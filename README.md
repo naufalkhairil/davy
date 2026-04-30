@@ -1,4 +1,4 @@
-# Davy v2 — Data Validation Tool
+# Davy — Data Validation Tool
 
 A web-based tool to validate data consistency between two heterogeneous databases. 
 
