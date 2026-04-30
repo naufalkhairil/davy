@@ -1,0 +1,31 @@
+services:
+  postgres_source:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: source_db
+      POSTGRES_USER: davy
+      POSTGRES_PASSWORD: davy
+    ports:
+      - "5433:5432"
+    volumes:
+      - ./postgres_source_seed.sql:/docker-entrypoint-initdb.d/seed.sql
+    networks:
+      - davy_network
+
+  mysql_target:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: target_db
+      MYSQL_USER: davy
+      MYSQL_PASSWORD: davy
+      MYSQL_ROOT_PASSWORD: root
+    ports:
+      - "3306:3306"
+    volumes:
+      - ./mysql_target_seed.sql:/docker-entrypoint-initdb.d/seed.sql
+    networks:
+      - davy_network
+
+networks:
+  davy_network:
+    external: true
