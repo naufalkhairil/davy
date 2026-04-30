@@ -6,6 +6,16 @@ A web-based tool to validate data consistency between two heterogeneous database
 
 ---
 
+## What's New
+
+### Import / Export Validation Config
+Validation configurations (connection IDs, table pairs, PK/numeric/date columns) can now be exported as JSON from the Overview page and re-imported on the Validations page. Importing fills in all form fields automatically — select connections, tables, and column mappings — so you can re-run a previous validation in one click without manual setup.
+
+### LLM Chat Feature
+A new **Chat** page lets you ask natural language questions about your data. Type a question (e.g. "What is the highest salary?"), and the LLM generates dialect-specific SQL for both your source and target databases. Results are shown side-by-side with an automatic comparison (row count, column match, cell-level diff). Requires `OPENAI_API_KEY` and `OPENAI_BASE_URL` environment variables — the page is hidden automatically if these are not set. See [LLM Configuration](#llm-configuration-for-chat-feature) for setup details.
+
+---
+
 ## Screenshots
 
 #### Overview Page
