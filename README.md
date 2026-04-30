@@ -23,9 +23,12 @@ A web-based tool to validate data consistency between two heterogeneous database
 
 - Compare tables across different database types (e.g. MySQL vs PostgreSQL)
 - 5 validation methods: schema, row count, PK integrity, aggregates, null rate
+- Real-time validation progress with step-by-step status
 - Optional date range filter per table pair
 - Schema preview (fetch live column info from connected DB)
 - Generate validation reports in Markdown format
+- Export/import validation configs as JSON for repeatable runs
+- **Chat** — Ask natural language questions about your data, translated to SQL via LLM (side-by-side source vs target)
 
 ---
 
@@ -52,8 +55,9 @@ davy/
 │   ├── routers/
 │   │   ├── connections.py         # CRUD + test connection
 │   │   ├── tables.py              # List tables + fetch schema
-│   │   ├── validate.py            # Run all validators
-│   │   └── report.py              # Generate markdown report
+│   │   ├── validate.py            # Run all validators (SSE streaming)
+│   │   ├── report.py              # Generate markdown report
+│   │   └── chat.py                # LLM-powered natural language to SQL
 │   └── example_mysql_postgres.py  # Runnable example
 ├── frontend/
 │   ├── src/
@@ -63,10 +67,13 @@ davy/
 │   │   │   ├── types.ts           # TypeScript interfaces
 │   │   │   └── api.ts             # Axios API client
 │   │   ├── store/
-│   │   │   └── connections.ts     # Zustand connection store
+│   │   │   ├── connections.ts     # Zustand connection store
+│   │   │   ├── validationHistory.ts # Validation run history
+│   │   │   └── chatHistory.ts     # Chat query history
 │   │   ├── pages/
 │   │   │   ├── ConnectionsPage.tsx  # Connection CRUD + test
-│   │   │   └── ValidationPage.tsx   # Full validation workflow
+│   │   │   ├── ValidationPage.tsx   # Full validation workflow
+│   │   │   └── ChatPage.tsx         # LLM chat with side-by-side results
 │   │   └── components/
 │   │       ├── ConnectionForm.tsx    # Dynamic form per DB type
 │   │       ├── SchemaPreview.tsx     # Column/type/nullable table
@@ -119,6 +126,24 @@ uvicorn main:app --reload
 API will be available at `http://localhost:8000`.
 Interactive docs at `http://localhost:8000/docs`.
 
+### LLM Configuration (for Chat feature)
+
+The Chat page requires an OpenAI-compatible API. Set these environment variables before starting the backend:
+
+```bash
+export OPENAI_API_KEY="your-api-key"
+export OPENAI_BASE_URL="https://api.openai.com/v1"  # or any OpenAI-compatible endpoint
+```
+
+| Variable | Description |
+|---|---|
+| `OPENAI_API_KEY` | API key for the LLM provider |
+| `OPENAI_BASE_URL` | Base URL of the OpenAI-compatible API |
+
+If these are not set, the Chat page will be hidden from the sidebar automatically.
+
+The Chat feature works with any OpenAI-compatible API (OpenAI, Azure OpenAI, Anthropic via proxy, local models via Ollama/LiteLLM, etc.). The model is configured in `backend/routers/chat.py`.
+
 ### Run the Frontend
 
 ```bash
@@ -141,9 +166,17 @@ Built with React + TypeScript, Tailwind CSS, Zustand, and Axios.
   1. Select source and target connections
   2. Fetch and select tables (with inline schema preview)
   3. Configure each table pair (PK column, numeric column, optional date filter)
-  4. Run all 5 validation checks
+  4. Run all 5 validation checks (real-time progress with current step)
   5. View results inline (✅/❌ summary + expandable detail per pair)
   6. Download markdown report
+  7. Export/import validation configs as JSON
+- **Chat** (`/chat`) — Ask natural language questions about your data:
+  1. Select source and target connections + tables (side-by-side)
+  2. Type a question (e.g. "What is the highest salary?")
+  3. LLM generates SQL for each database dialect
+  4. Preview generated queries with row counts (+ BigQuery cost estimate)
+  5. Confirm & execute, view results side-by-side
+  6. Auto-retry with AI fix if queries fail
 
 ---
 
@@ -158,8 +191,12 @@ Built with React + TypeScript, Tailwind CSS, Zustand, and Axios.
 | POST | `/connections/{id}/test` | Test a connection |
 | GET | `/connections/{id}/tables` | List tables for a connection |
 | GET | `/connections/{id}/tables/{table}/schema` | Fetch table schema |
-| POST | `/validate` | Run validation on table pairs |
+| POST | `/validate` | Run validation on table pairs (SSE streaming) |
 | POST | `/report` | Generate markdown report from results |
+| GET | `/chat/status` | Check if LLM is configured |
+| POST | `/chat/preview` | Generate SQL from question (both sides) |
+| POST | `/chat/execute` | Execute generated SQL (both sides) |
+| POST | `/chat/fix` | AI-fix failed SQL and re-execute |
 
 ---
 

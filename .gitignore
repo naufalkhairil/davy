@@ -1,7 +1,9 @@
 *.csv
 *.pat
+*.key
 
 credentials.json
+.davy_connections.json
 
 *venv*
 *__pycache__*

@@ -59,6 +59,20 @@ def delete_connection(conn_id: str):
     return {"ok": True}
 
 
+@router.post("/test")
+def test_connection_direct(body: ConnectionIn):
+    conn = body.model_dump()
+    conn["schema"] = conn.pop("schema_name")
+    connector = get_connector(conn)
+    try:
+        ok = connector.test_connection()
+        return {"success": ok}
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+    finally:
+        connector.close()
+
+
 @router.post("/{conn_id}/test")
 def test_connection(conn_id: str):
     conn = _get_by_id(conn_id)

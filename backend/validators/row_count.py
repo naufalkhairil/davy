@@ -1,6 +1,10 @@
 from connectors.base import BaseConnector
 
 
+def _q(name: str) -> str:
+    return f"`{name}`"
+
+
 def run(src: BaseConnector, tgt: BaseConnector, src_table: str, tgt_table: str,
         date_col: str = None, date_start: str = None, date_end: str = None) -> dict:
     where = _date_where(date_col, date_start, date_end)
@@ -17,4 +21,4 @@ def run(src: BaseConnector, tgt: BaseConnector, src_table: str, tgt_table: str,
 def _date_where(col, start, end) -> str:
     if not col or not start or not end:
         return ""
-    return f" WHERE {col} BETWEEN '{start}' AND '{end}'"
+    return f" WHERE {_q(col)} BETWEEN '{start}' AND '{end}'"

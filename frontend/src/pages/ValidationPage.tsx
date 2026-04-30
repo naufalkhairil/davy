@@ -36,6 +36,7 @@ export default function ValidationPage() {
   const [results, setResults] = useState<ValidationResult[] | null>(null);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [progressLabel, setProgressLabel] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [schemaCache, setSchemaCache] = useState<Record<string, SchemaColumn[]>>({});
   const [openSchema, setOpenSchema] = useState<string | null>(null);
@@ -102,27 +103,23 @@ export default function ValidationPage() {
   };
 
   const runAll = async () => {
-    setRunning(true); setResults(null); setProgress(0); setError(null);
-    let p = 0;
-    const interval = setInterval(() => {
-      p = Math.min(p + Math.random() * 8, 85);
-      setProgress(p);
-    }, 400);
+    setRunning(true); setResults(null); setProgress(0); setProgressLabel(""); setError(null);
     try {
       const payload: TablePair[] = pairs.map(p => ({
         src_conn_id: srcId, tgt_conn_id: tgtId,
         src_table: p.src_table, tgt_table: p.tgt_table,
-        pk_col: p.pk_col, tgt_pk_col: p.tgt_pk_col || undefined,
-        numeric_col: p.numeric_col, tgt_numeric_col: p.tgt_numeric_col || undefined,
-        ...(p.date_col ? { date_col: p.date_col, tgt_date_col: p.tgt_date_col || undefined, date_start: p.date_start || undefined, date_end: p.date_end || undefined } : {}),
+        pk_col: p.pk_col, ...(p.tgt_pk_col ? { tgt_pk_col: p.tgt_pk_col } : {}),
+        numeric_col: p.numeric_col, ...(p.tgt_numeric_col ? { tgt_numeric_col: p.tgt_numeric_col } : {}),
+        ...(p.date_col ? { date_col: p.date_col, ...(p.tgt_date_col ? { tgt_date_col: p.tgt_date_col } : {}), ...(p.date_start ? { date_start: p.date_start } : {}), ...(p.date_end ? { date_end: p.date_end } : {}) } : {}),
       }));
-      const res = await api.runValidation(payload);
-      clearInterval(interval);
-      setProgress(100);
-      setTimeout(() => { setResults(res); addRun(res); setRunning(false); setProgress(0); }, 400);
+      const res = await api.runValidation(payload, (pct, pair, step) => {
+        setProgress(pct);
+        setProgressLabel(`${pair} — ${step}`);
+      });
+      setProgress(100); setProgressLabel("Done");
+      setTimeout(() => { setResults(res); addRun(res, payload); setRunning(false); setProgress(0); setProgressLabel(""); }, 400);
     } catch (e: unknown) {
-      clearInterval(interval);
-      setProgress(0);
+      setProgress(0); setProgressLabel("");
       setRunning(false);
       const detail = (e as { response?: { data?: { detail?: string } }; message?: string })?.response?.data?.detail ?? (e as Error)?.message ?? "Unknown error";
       setError(String(detail));
@@ -131,8 +128,72 @@ export default function ValidationPage() {
 
   const canRun = srcId && tgtId && pairs.length > 0 && pairs.every(p => p.src_table && p.tgt_table && p.pk_col && p.numeric_col);
 
+  const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = "";
+    try {
+      const text = await file.text();
+      const data = JSON.parse(text);
+      const parsed: TablePair[] = data.pairs;
+      if (!parsed?.length) { setError("JSON must contain a \"pairs\" array"); return; }
+      setResults(null); setError(null);
+
+      // Fill connections from first pair
+      const first = parsed[0];
+      setSrcId(first.src_conn_id);
+      setTgtId(first.tgt_conn_id);
+
+      // Load tables for both connections
+      try { const t = await api.listTables(first.src_conn_id); setSrcTables(t); } catch { setSrcTables([]); }
+      try { const t = await api.listTables(first.tgt_conn_id); setTgtTables(t); } catch { setTgtTables([]); }
+
+      // Fill pairs
+      setPairs(parsed.map(p => ({
+        src_table: p.src_table, tgt_table: p.tgt_table,
+        pk_col: p.pk_col, tgt_pk_col: p.tgt_pk_col || "",
+        numeric_col: p.numeric_col, tgt_numeric_col: p.tgt_numeric_col || "",
+        date_col: p.date_col || "", tgt_date_col: p.tgt_date_col || "",
+        date_start: p.date_start || "", date_end: p.date_end || "",
+      })));
+
+      // Set target overrides where applicable
+      const overrides: Record<number, { pk: boolean; numeric: boolean; date: boolean }> = {};
+      parsed.forEach((p, i) => {
+        const pk = !!p.tgt_pk_col;
+        const numeric = !!p.tgt_numeric_col;
+        const date = !!p.tgt_date_col;
+        if (pk || numeric || date) overrides[i] = { pk, numeric, date };
+      });
+      setTgtOverrides(overrides);
+
+      // Fetch schemas for all tables (await so selects populate)
+      await Promise.all(parsed.flatMap(p => [
+        fetchSchemaKey(first.src_conn_id, p.src_table),
+        fetchSchemaKey(first.tgt_conn_id, p.tgt_table),
+      ]));
+    } catch { setError("Invalid JSON file"); }
+  };
+
   return (
     <div className="space-y-6">
+      {/* Import */}
+      <div className="flex justify-end">
+        <label className="nb-btn px-4 py-2 text-sm font-black rounded-lg cursor-pointer" style={{ background: "var(--card)", color: "var(--text)" }}>
+          ↑ Import JSON
+          <input type="file" accept=".json" onChange={handleImport} className="hidden" />
+        </label>
+      </div>
+
+      {/* Import error (visible without connections selected) */}
+      {error && !srcId && (
+        <div className="nb-card-sm flex items-start gap-2 px-4 py-3 max-w-2xl" style={{ background: "#fee2e2", borderColor: "var(--danger)" }}>
+          <span className="font-black flex-shrink-0" style={{ color: "var(--danger)" }}>✗</span>
+          <p className="text-sm font-mono break-all" style={{ color: "var(--danger)" }}>{error}</p>
+          <button onClick={() => setError(null)} className="ml-auto font-black text-lg leading-none flex-shrink-0" style={{ color: "var(--danger)" }}>×</button>
+        </div>
+      )}
+
       {/* Step 1 */}
       <div className="nb-card p-6">
         <h2 className="text-xs font-black uppercase tracking-widest mb-4 pb-2" style={{ color: "var(--text-muted)", borderBottom: "2px solid var(--border)" }}>
@@ -293,7 +354,7 @@ export default function ValidationPage() {
             {running && (
               <div className="mt-3 max-w-sm">
                 <div className="flex justify-between text-xs font-bold mb-1" style={{ color: "var(--text-muted)" }}>
-                  <span>Running validations…</span><span>{Math.round(progress)}%</span>
+                  <span>{progressLabel || "Starting…"}</span><span>{Math.round(progress)}%</span>
                 </div>
                 <div className="h-3 rounded-sm overflow-hidden" style={{ background: "#d0d0e8", border: "2px solid var(--border)" }}>
                   <div className="h-full transition-all duration-300" style={{ width: `${progress}%`, background: "var(--accent)" }} />

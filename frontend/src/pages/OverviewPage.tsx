@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useHistoryStore } from "../store/validationHistory";
+import { useHistoryStore, type ValidationRun } from "../store/validationHistory";
+import { useChatHistoryStore, type ChatRun } from "../store/chatHistory";
 
 const statusBadge = (passed: boolean) => (
   <span className="nb-badge" style={{
@@ -21,12 +23,25 @@ const STAT_ICONS = [
 
 export default function OverviewPage() {
   const { runs } = useHistoryStore();
+  const { runs: chatRuns } = useChatHistoryStore();
   const navigate = useNavigate();
 
   const totalRuns = runs.length;
   const totalPairs = runs.reduce((s, r) => s + r.results.length, 0);
   const totalFailed = runs.reduce((s, r) => s + r.results.filter(x => !x.passed).length, 0);
   const avgPassRate = totalRuns ? Math.round(runs.reduce((s, r) => s + r.passRate, 0) / totalRuns) : 0;
+
+  const exportRun = (run: ValidationRun) => {
+    const pairs = run.pairs || [];
+    if (!pairs.length) return;
+    const blob = new Blob([JSON.stringify({ pairs }, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `validation-${run.id.slice(0, 8)}-${new Date(run.runAt).toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const stats = [
     { label: "Total Runs", value: totalRuns },
@@ -68,7 +83,7 @@ export default function OverviewPage() {
           <table className="w-full nb-table">
             <thead>
               <tr>
-                {["Run At", "Table Pairs", "Pass Rate", "Status"].map(h => <th key={h}>{h}</th>)}
+                {["Run At", "Table Pairs", "Pass Rate", "Status", ""].map(h => <th key={h}>{h}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -91,12 +106,110 @@ export default function OverviewPage() {
                     </div>
                   </td>
                   <td>{statusBadge(run.passed)}</td>
+                  <td>
+                    <button
+                      onClick={e => { e.stopPropagation(); exportRun(run); }}
+                      disabled={!run.pairs?.length}
+                      className="nb-btn px-2.5 py-1 text-xs font-black rounded disabled:opacity-30"
+                      style={{ background: "var(--card)", color: "var(--text)" }}
+                      title={run.pairs?.length ? "Export to JSON" : "No config data — re-run this validation to enable export"}
+                    >↓ JSON</button>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
       </div>
+
+      {/* Recent Chat Queries */}
+      <ChatHistoryTable chatRuns={chatRuns} />
+    </div>
+  );
+}
+
+function MiniTable({ rows }: { rows: Record<string, unknown>[] }) {
+  if (!rows.length) return <p className="text-xs" style={{ color: "var(--text-muted)" }}>No rows</p>;
+  const cols = Object.keys(rows[0]);
+  return (
+    <div className="overflow-x-auto rounded-md" style={{ border: "2px solid var(--border)" }}>
+      <table className="w-full nb-table">
+        <thead><tr>{cols.map(c => <th key={c}>{c}</th>)}</tr></thead>
+        <tbody>{rows.slice(0, 20).map((row, i) => (
+          <tr key={i}>{cols.map(c => <td key={c}>{String(row[c] ?? "")}</td>)}</tr>
+        ))}</tbody>
+      </table>
+      {rows.length > 20 && <div className="p-2 text-xs font-bold text-center" style={{ color: "var(--text-muted)" }}>…and {rows.length - 20} more rows</div>}
+    </div>
+  );
+}
+
+function ChatHistoryTable({ chatRuns }: { chatRuns: ChatRun[] }) {
+  const [expanded, setExpanded] = useState<string | null>(null);
+
+  return (
+    <div className="nb-card overflow-hidden">
+      <div className="px-5 py-4" style={{ borderBottom: "2px solid var(--border)", background: "var(--bg)" }}>
+        <h2 className="text-sm font-black uppercase tracking-wide" style={{ color: "var(--text)" }}>Recent Chat Queries</h2>
+      </div>
+      {chatRuns.length === 0 ? (
+        <div className="p-10 text-center font-bold" style={{ color: "var(--text-muted)" }}>
+          No chat queries yet. Go to Chat to get started.
+        </div>
+      ) : (
+        <table className="w-full nb-table">
+          <thead>
+            <tr>
+              {["Time", "Question", "Source → Target", "Fixes", "Status"].map(h => <th key={h}>{h}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {chatRuns.slice(0, 10).map(run => (
+              <>
+                <tr key={run.id} onClick={() => setExpanded(expanded === run.id ? null : run.id)} className="cursor-pointer">
+                  <td className="font-medium whitespace-nowrap">{new Date(run.runAt).toLocaleString()}</td>
+                  <td className="max-w-xs truncate">{run.question}</td>
+                  <td className="whitespace-nowrap">{run.srcConn} ({run.srcTable}) → {run.tgtConn} ({run.tgtTable})</td>
+                  <td>{run.fixes > 0 ? `${run.fixes} fix${run.fixes > 1 ? "es" : ""}` : "—"}</td>
+                  <td>{statusBadge(run.success)}</td>
+                </tr>
+                {expanded === run.id && (
+                  <tr key={`${run.id}-detail`}>
+                    <td colSpan={5} className="p-0">
+                      <div className="p-4 space-y-4" style={{ background: "var(--bg)" }}>
+                        {/* SQL row */}
+                        <div className="grid grid-cols-2 gap-4">
+                          <div>
+                            <h4 className="text-xs font-black uppercase mb-1" style={{ color: "var(--accent)" }}>Source SQL</h4>
+                            <pre className="text-xs whitespace-pre-wrap overflow-x-auto p-2 rounded" style={{ background: "var(--card)", color: "var(--text)" }}>{run.srcSql}</pre>
+                            {run.srcError && <p className="text-xs font-bold text-red-500 mt-1">{run.srcError}</p>}
+                          </div>
+                          <div>
+                            <h4 className="text-xs font-black uppercase mb-1" style={{ color: "var(--accent)" }}>Target SQL</h4>
+                            <pre className="text-xs whitespace-pre-wrap overflow-x-auto p-2 rounded" style={{ background: "var(--card)", color: "var(--text)" }}>{run.tgtSql}</pre>
+                            {run.tgtError && <p className="text-xs font-bold text-red-500 mt-1">{run.tgtError}</p>}
+                          </div>
+                        </div>
+                        {/* Results row */}
+                        <div className="grid grid-cols-2 gap-4 items-start">
+                          <div>
+                            <h4 className="text-xs font-black uppercase mb-1" style={{ color: "var(--accent)" }}>Source Results</h4>
+                            <MiniTable rows={run.srcResults || []} />
+                          </div>
+                          <div>
+                            <h4 className="text-xs font-black uppercase mb-1" style={{ color: "var(--accent)" }}>Target Results</h4>
+                            <MiniTable rows={run.tgtResults || []} />
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                )}
+              </>
+            ))}
+          </tbody>
+        </table>
+      )}
     </div>
   );
 }

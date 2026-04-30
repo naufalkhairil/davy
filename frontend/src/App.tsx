@@ -5,6 +5,8 @@ import ValidationPage from "./pages/ValidationPage";
 import ConnectionsPage from "./pages/ConnectionsPage";
 import ReportsPage from "./pages/ReportsPage";
 import RunDetailPage from "./pages/RunDetailPage";
+import ChatPage from "./pages/ChatPage";
+import { chatStatus } from "./lib/api";
 import logo from "./assets/logo.png";
 import "./index.css";
 
@@ -25,6 +27,10 @@ const NAV = [
     to: "/reports", label: "Reports",
     icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} className="w-4 h-4"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>,
   },
+  {
+    to: "/chat", label: "Chat",
+    icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} className="w-4 h-4"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>,
+  },
 ];
 
 const PAGE_META: Record<string, { title: string; subtitle: string }> = {
@@ -32,11 +38,13 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
   "/validate": { title: "Validations", subtitle: "Run and manage data validation jobs" },
   "/connections": { title: "Connections", subtitle: "Manage database connections" },
   "/reports": { title: "Reports", subtitle: "All saved validation reports" },
+  "/chat": { title: "Chat", subtitle: "Ask questions about your data in natural language" },
 };
 
-function Layout({ collapsed, setCollapsed, dark, setDark }: {
+function Layout({ collapsed, setCollapsed, dark, setDark, chatEnabled }: {
   collapsed: boolean; setCollapsed: (v: boolean) => void;
   dark: boolean; setDark: (v: boolean) => void;
+  chatEnabled: boolean;
 }) {
   const location = useLocation();
   const meta = PAGE_META[location.pathname] ?? (
@@ -44,6 +52,8 @@ function Layout({ collapsed, setCollapsed, dark, setDark }: {
       ? { title: "Run Detail", subtitle: "Validation run details" }
       : { title: "Davy", subtitle: "" }
   );
+
+  const nav = chatEnabled ? NAV : NAV.filter(n => n.to !== "/chat");
 
   return (
     <div className="flex h-screen overflow-hidden" style={{ background: "var(--bg)" }}>
@@ -69,7 +79,7 @@ function Layout({ collapsed, setCollapsed, dark, setDark }: {
 
         {/* Nav */}
         <nav className="flex-1 px-2 space-y-1">
-          {NAV.map(({ to, label, icon, end }) => (
+          {nav.map(({ to, label, icon, end }) => (
             <NavLink key={to} to={to} end={end}
               className={({ isActive }) =>
                 `flex items-center gap-3 px-2.5 py-2.5 rounded-md text-sm font-bold transition-all ${
@@ -134,6 +144,7 @@ function Layout({ collapsed, setCollapsed, dark, setDark }: {
             <Route path="/validate" element={<ValidationPage />} />
             <Route path="/connections" element={<ConnectionsPage />} />
             <Route path="/reports" element={<ReportsPage />} />
+            <Route path="/chat" element={<ChatPage enabled={chatEnabled} />} />
             <Route path="/run/:id" element={<RunDetailPage />} />
           </Routes>
         </main>
@@ -145,14 +156,19 @@ function Layout({ collapsed, setCollapsed, dark, setDark }: {
 export default function App() {
   const [collapsed, setCollapsed] = useState(false);
   const [dark, setDark] = useState(() => window.matchMedia("(prefers-color-scheme: dark)").matches);
+  const [chatEnabled, setChatEnabled] = useState(false);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
   }, [dark]);
 
+  useEffect(() => {
+    chatStatus().then(setChatEnabled).catch(() => setChatEnabled(false));
+  }, []);
+
   return (
     <BrowserRouter>
-      <Layout collapsed={collapsed} setCollapsed={setCollapsed} dark={dark} setDark={setDark} />
+      <Layout collapsed={collapsed} setCollapsed={setCollapsed} dark={dark} setDark={setDark} chatEnabled={chatEnabled} />
     </BrowserRouter>
   );
 }

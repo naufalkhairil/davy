@@ -8,7 +8,7 @@ services:
     ports:
       - "5433:5432"
     volumes:
-      - ./dev/postgres_source_seed.sql:/docker-entrypoint-initdb.d/seed.sql
+      - ./postgres_source_seed.sql:/docker-entrypoint-initdb.d/seed.sql
     networks:
       - davy_network
 
@@ -22,7 +22,7 @@ services:
     ports:
       - "3306:3306"
     volumes:
-      - ./dev/mysql_target_seed.sql:/docker-entrypoint-initdb.d/seed.sql
+      - ./mysql_target_seed.sql:/docker-entrypoint-initdb.d/seed.sql
     networks:
       - davy_network
 

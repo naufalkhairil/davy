@@ -60,3 +60,22 @@ export interface ValidationResult {
   passed: boolean;
   status: "passed" | "failed" | "no_data";
 }
+
+export interface ChatSideInfo {
+  sql: string;
+  row_count: number | null;
+  estimated_bytes: number | null;
+  db_type: string;
+  error?: string;
+  results: Record<string, unknown>[];
+}
+
+export interface ChatPreviewResponse {
+  source: ChatSideInfo;
+  target: ChatSideInfo;
+}
+
+export interface ChatExecuteResponse {
+  source: ChatSideInfo;
+  target: ChatSideInfo;
+}

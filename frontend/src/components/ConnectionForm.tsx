@@ -36,13 +36,12 @@ export default function ConnectionForm({ connection, onSaved, onCancel }: { conn
     } finally { setSaving(false); }
   };
 
-  const saveAndTest = async () => {
+  const testDirect = async () => {
     setTesting(true); setTestResult(null);
     try {
-      const saved = connection
-        ? await api.updateConnection(connection.id, form)
-        : await api.createConnection(form);
-      const res = await api.testConnection(saved.id);
+      const res = connection
+        ? await api.testConnection(connection.id)
+        : await api.testConnectionDirect(form);
       setTestResult(res);
     } finally { setTesting(false); }
   };
@@ -133,8 +132,8 @@ export default function ConnectionForm({ connection, onSaved, onCancel }: { conn
         <button type="submit" disabled={saving || testing} className="nb-btn px-4 py-2 text-sm text-white rounded-lg font-black" style={{ background: "var(--accent)" }}>
           {saving ? "Saving…" : connection ? "Update" : "Create"}
         </button>
-        <button type="button" onClick={saveAndTest} disabled={saving || testing || !form.name} className="nb-btn px-4 py-2 text-sm rounded-lg font-black" style={{ background: "#fff", color: "#1a1a2e" }}>
-          {testing ? "Testing…" : "Save & Test"}
+        <button type="button" onClick={testDirect} disabled={saving || testing || !form.name} className="nb-btn px-4 py-2 text-sm rounded-lg font-black" style={{ background: "#fff", color: "#1a1a2e" }}>
+          {testing ? "Testing…" : "Test Connection"}
         </button>
         <button type="button" onClick={onCancel} className="nb-btn px-4 py-2 text-sm rounded-lg font-black" style={{ background: "#fff", color: "#1a1a2e" }}>Cancel</button>
         {testResult && (

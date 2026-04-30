@@ -1,12 +1,16 @@
 from connectors.base import BaseConnector
 
 
+def _q(name: str) -> str:
+    return f"`{name}`"
+
+
 def run(src: BaseConnector, tgt: BaseConnector, src_table: str, tgt_table: str,
         pk_col: str, tgt_pk_col: str = "", date_col: str = None, date_start: str = None, date_end: str = None) -> dict:
     tgt_pk = tgt_pk_col or pk_col
     where = _date_where(date_col, date_start, date_end)
-    src_keys = {r[pk_col] for r in src.execute_query(f"SELECT {pk_col} FROM {src_table}{where}")}
-    tgt_keys = {r[tgt_pk] for r in tgt.execute_query(f"SELECT {tgt_pk} FROM {tgt_table}{where}")}
+    src_keys = {r[pk_col] for r in src.execute_query(f"SELECT {_q(pk_col)} FROM {src_table}{where}")}
+    tgt_keys = {r[tgt_pk] for r in tgt.execute_query(f"SELECT {_q(tgt_pk)} FROM {tgt_table}{where}")}
     missing_in_target = src_keys - tgt_keys
     missing_in_source = tgt_keys - src_keys
     return {
@@ -21,4 +25,4 @@ def run(src: BaseConnector, tgt: BaseConnector, src_table: str, tgt_table: str,
 def _date_where(col, start, end) -> str:
     if not col or not start or not end:
         return ""
-    return f" WHERE {col} BETWEEN '{start}' AND '{end}'"
+    return f" WHERE {_q(col)} BETWEEN '{start}' AND '{end}'"
