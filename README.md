@@ -42,63 +42,6 @@ A new **Chat** page lets you ask natural language questions about your data. Typ
 
 ---
 
-## Project Structure
-
-```
-davy/
-├── backend/
-│   ├── main.py                    # FastAPI entry point
-│   ├── storage.py                 # Encrypted connection config storage
-│   ├── requirements.txt
-│   ├── connectors/
-│   │   ├── base.py                # Abstract connector interface
-│   │   ├── mysql.py
-│   │   ├── postgres.py
-│   │   ├── bigquery.py
-│   │   └── databricks.py
-│   ├── validators/
-│   │   ├── row_count.py
-│   │   ├── pk_integrity.py
-│   │   ├── aggregates.py
-│   │   ├── null_rate.py
-│   │   └── schema_compare.py
-│   ├── routers/
-│   │   ├── connections.py         # CRUD + test connection
-│   │   ├── tables.py              # List tables + fetch schema
-│   │   ├── validate.py            # Run all validators (SSE streaming)
-│   │   ├── report.py              # Generate markdown report
-│   │   └── chat.py                # LLM-powered natural language to SQL
-│   └── example_mysql_postgres.py  # Runnable example
-├── frontend/
-│   ├── src/
-│   │   ├── App.tsx                # Router + nav bar
-│   │   ├── main.tsx               # Entry point
-│   │   ├── lib/
-│   │   │   ├── types.ts           # TypeScript interfaces
-│   │   │   └── api.ts             # Axios API client
-│   │   ├── store/
-│   │   │   ├── connections.ts     # Zustand connection store
-│   │   │   ├── validationHistory.ts # Validation run history
-│   │   │   └── chatHistory.ts     # Chat query history
-│   │   ├── pages/
-│   │   │   ├── ConnectionsPage.tsx  # Connection CRUD + test
-│   │   │   ├── ValidationPage.tsx   # Full validation workflow
-│   │   │   └── ChatPage.tsx         # LLM chat with side-by-side results
-│   │   └── components/
-│   │       ├── ConnectionForm.tsx    # Dynamic form per DB type
-│   │       ├── SchemaPreview.tsx     # Column/type/nullable table
-│   │       └── ValidationResults.tsx # Summary + detail results
-│   ├── index.html
-│   ├── package.json
-│   └── vite.config.ts
-├── docs/                          # Screenshots and documentation assets
-├── dev/                           # Seed SQLs and test DB docker-compose
-├── secrets/                       # Credentials (not committed)
-└── docker-compose.yml
-```
-
----
-
 ## Getting Started
 
 ### Prerequisites
@@ -165,31 +108,6 @@ UI will be available at `http://localhost:5173`.
 
 ---
 
-## Frontend
-
-Built with React + TypeScript, Tailwind CSS, Zustand, and Axios.
-
-### Pages
-
-- **Connections** (`/`) — Create, edit, delete, and test database connections. The form dynamically shows fields based on the selected DB type (MySQL/PG: host/port/user/pass, BigQuery: project/dataset/service account upload, Databricks: host/token/http_path).
-- **Validation** (`/validate`) — Full validation workflow:
-  1. Select source and target connections
-  2. Fetch and select tables (with inline schema preview)
-  3. Configure each table pair (PK column, numeric column, optional date filter)
-  4. Run all 5 validation checks (real-time progress with current step)
-  5. View results inline (✅/❌ summary + expandable detail per pair)
-  6. Download markdown report
-  7. Export/import validation configs as JSON
-- **Chat** (`/chat`) — Ask natural language questions about your data:
-  1. Select source and target connections + tables (side-by-side)
-  2. Type a question (e.g. "What is the highest salary?")
-  3. LLM generates SQL for each database dialect
-  4. Preview generated queries with row counts (+ BigQuery cost estimate)
-  5. Confirm & execute, view results side-by-side
-  6. Auto-retry with AI fix if queries fail
-
----
-
 ## API Endpoints
 
 | Method | Endpoint | Description |
@@ -221,40 +139,6 @@ Built with React + TypeScript, Tailwind CSS, Zustand, and Axios.
 | 5 | Null Rate | Null rate per column within ±0.1% tolerance |
 
 Recommended flow: **Schema → Row Count → PK Integrity → Aggregates → Null Rate**
-
----
-
-## Connection Config Fields
-
-| Field | MySQL/PG | BigQuery | Databricks |
-|---|---|---|---|
-| name | ✓ | ✓ | ✓ |
-| host | ✓ | — | ✓ |
-| port | ✓ | — | — |
-| database | ✓ | ✓ (project ID) | ✓ |
-| schema | ✓ | ✓ (dataset) | ✓ |
-| username | ✓ | — | token |
-| password | ✓ | — | — |
-| service_account_json | — | ✓ | — |
-| http_path | — | — | ✓ |
-
-Credentials are stored encrypted (Fernet) in `.davy_connections.json` locally.
-
----
-
-## Example: MySQL vs PostgreSQL
-
-Edit connection credentials in `backend/example_mysql_postgres.py`, then run:
-
-```bash
-cd backend
-python example_mysql_postgres.py
-```
-
-This will:
-1. Connect to both databases
-2. Run all 5 validation checks on the `orders` table with a date filter
-3. Save a markdown report as `validation_report_<timestamp>.md`
 
 ---
 
@@ -331,9 +215,3 @@ Returns a markdown string ready to save as `.md`.
 - Passwords are never returned by the API (stripped from all responses)
 - Credentials are encrypted at rest using Fernet symmetric encryption
 - The encryption key is stored in `.davy.key` — keep this file private and out of version control
-
-Add to `.gitignore`:
-```
-.davy.key
-.davy_connections.json
-```
