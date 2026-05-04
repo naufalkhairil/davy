@@ -92,7 +92,7 @@ def _generate_sql(question: str, config: dict, table: str, schema_rows: list[dic
 
     client = OpenAI(base_url=openai_base_url, api_key=api_key)
     resp = client.chat.completions.create(
-        model="kr/claude-sonnet-4.5",
+        model="gemini/gemma-4-31b-it",
         messages=[
             {"role": "system", "content": system},
             {"role": "user", "content": question},
