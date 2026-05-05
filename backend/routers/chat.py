@@ -1,8 +1,9 @@
 import os
+from concurrent.futures import ThreadPoolExecutor
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from openai import OpenAI
-from storage import load_connections
+from storage import get_connection_by_id
 from connectors import get_connector
 from connectors.bigquery import BigQueryConnector
 
@@ -83,10 +84,12 @@ class FixRequest(BaseModel):
 
 
 def _get_conn(conn_id: str) -> dict:
-    for c in load_connections():
-        if c["id"] == conn_id:
-            return c
-    raise HTTPException(404, "Connection not found")
+    c = get_connection_by_id(conn_id)
+    if not c:
+        raise HTTPException(404, "Connection not found")
+    cfg = dict(c)
+    cfg["schema"] = cfg.pop("schema_name", cfg.get("schema", ""))
+    return cfg
 
 
 def _clean_sql(raw: str) -> str:
@@ -176,9 +179,10 @@ def _execute_one(sql: str, conn_id: str) -> SideInfo:
 
 @router.post("/preview", response_model=ChatPreviewResponse)
 def chat_preview(body: ChatPreviewRequest):
-    src = _preview_one(body.question, body.src_connection_id, body.src_table)
-    tgt = _preview_one(body.question, body.tgt_connection_id, body.tgt_table)
-    return ChatPreviewResponse(source=src, target=tgt)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        f_src = pool.submit(_preview_one, body.question, body.src_connection_id, body.src_table)
+        f_tgt = pool.submit(_preview_one, body.question, body.tgt_connection_id, body.tgt_table)
+    return ChatPreviewResponse(source=f_src.result(), target=f_tgt.result())
 
 
 class SinglePreviewRequest(BaseModel):
@@ -204,9 +208,10 @@ def chat_execute_one(body: SingleExecuteRequest):
 
 @router.post("/execute", response_model=ChatExecuteResponse)
 def chat_execute(body: ChatExecuteRequest):
-    src = _execute_one(body.src_sql, body.src_connection_id)
-    tgt = _execute_one(body.tgt_sql, body.tgt_connection_id)
-    return ChatExecuteResponse(source=src, target=tgt)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        f_src = pool.submit(_execute_one, body.src_sql, body.src_connection_id)
+        f_tgt = pool.submit(_execute_one, body.tgt_sql, body.tgt_connection_id)
+    return ChatExecuteResponse(source=f_src.result(), target=f_tgt.result())
 
 
 @router.get("/status")
@@ -289,6 +294,13 @@ class ChatFixRequest(BaseModel):
 
 @router.post("/fix", response_model=ChatExecuteResponse)
 def chat_fix(body: ChatFixRequest):
-    src = _fix_and_execute(body.question, body.src_connection_id, body.src_table, body.src_failed_sql, body.src_error) if body.src_error else _execute_one(body.src_failed_sql, body.src_connection_id)
-    tgt = _fix_and_execute(body.question, body.tgt_connection_id, body.tgt_table, body.tgt_failed_sql, body.tgt_error) if body.tgt_error else _execute_one(body.tgt_failed_sql, body.tgt_connection_id)
-    return ChatExecuteResponse(source=src, target=tgt)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        f_src = pool.submit(
+            _fix_and_execute if body.src_error else _execute_one,
+            *([body.question, body.src_connection_id, body.src_table, body.src_failed_sql, body.src_error] if body.src_error else [body.src_failed_sql, body.src_connection_id])
+        )
+        f_tgt = pool.submit(
+            _fix_and_execute if body.tgt_error else _execute_one,
+            *([body.question, body.tgt_connection_id, body.tgt_table, body.tgt_failed_sql, body.tgt_error] if body.tgt_error else [body.tgt_failed_sql, body.tgt_connection_id])
+        )
+    return ChatExecuteResponse(source=f_src.result(), target=f_tgt.result())

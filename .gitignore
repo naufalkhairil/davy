@@ -2,6 +2,7 @@
 *.pat
 *.key
 *.env
+.davy_db.json
 
 credentials.json
 .davy_connections.json

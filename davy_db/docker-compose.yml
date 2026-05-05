@@ -1,0 +1,18 @@
+version: "3.8"
+
+services:
+  davy_db:
+    image: postgres:16-alpine
+    container_name: davy_db
+    environment:
+      POSTGRES_USER: davy
+      POSTGRES_PASSWORD: davy
+      POSTGRES_DB: davy
+    ports:
+      - "5432:5432"
+    volumes:
+      - davy_pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+
+volumes:
+  davy_pgdata:

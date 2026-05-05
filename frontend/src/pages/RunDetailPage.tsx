@@ -1,11 +1,15 @@
 import { useParams, useNavigate } from "react-router-dom";
 import { useHistoryStore } from "../store/validationHistory";
 import ValidationResults from "../components/ValidationResults";
+import { useEffect } from "react";
 
 export default function RunDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const { runs } = useHistoryStore();
+  const { runs, fetch: fetchRuns } = useHistoryStore();
   const navigate = useNavigate();
+
+  useEffect(() => { if (!runs.length) fetchRuns(); }, [runs.length, fetchRuns]);
+
   const run = runs.find(r => r.id === id);
 
   if (!run) return (
@@ -30,9 +34,8 @@ export default function RunDetailPage() {
         </button>
         <span className="text-sm font-bold" style={{ color: "var(--text-muted)" }}>{new Date(run.runAt).toLocaleString()}</span>
         <span className="nb-badge" style={{
-          background: run.passed ? "var(--badge-pass-bg)" : "var(--badge-fail-bg)",
-          color: run.passed ? "var(--badge-pass-text)" : "var(--badge-fail-text)",
-          borderColor: run.passed ? "var(--badge-pass-text)" : "var(--badge-fail-text)",
+          background: run.passed ? "var(--success-light)" : "var(--danger-light)",
+          color: run.passed ? "var(--success)" : "var(--danger)",
         }}>
           {run.passed ? "✓ Passed" : "✗ Failed"}
         </span>

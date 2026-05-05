@@ -1,15 +1,17 @@
 from fastapi import APIRouter, HTTPException
-from storage import load_connections
+from storage import get_connection_by_id
 from connectors import get_connector
 
 router = APIRouter(tags=["tables"])
 
 
 def _get_conn(conn_id: str) -> dict:
-    for c in load_connections():
-        if c["id"] == conn_id:
-            return c
-    raise HTTPException(404, "Connection not found")
+    c = get_connection_by_id(conn_id)
+    if not c:
+        raise HTTPException(404, "Connection not found")
+    cfg = dict(c)
+    cfg["schema"] = cfg.pop("schema_name", cfg.get("schema", ""))
+    return cfg
 
 
 @router.get("/connections/{conn_id}/tables")

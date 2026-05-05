@@ -2,146 +2,129 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --bg: #e8e8f5;
+  --bg: #f8f9fc;
   --card: #ffffff;
-  --border: #1a1a2e;
-  --shadow: 4px 4px 0px #1a1a2e;
-  --shadow-sm: 2px 2px 0px #1a1a2e;
-  --accent: #5b5bd6;
-  --accent2: #7c3aed;
-  --danger: #e53e3e;
-  --success: #16a34a;
-  --warn: #d97706;
-  --text: #1a1a2e;
-  --text-muted: #6b6b8a;
-  --sidebar: #1a1a2e;
-  --stat1: #ddd6fe;
-  --stat2: #fde68a;
-  --stat3: #fecaca;
-  --stat4: #bbf7d0;
-  --pastel-purple: #ddd6fe;
-  --pastel-yellow: #fde68a;
-  --pastel-red: #fecaca;
-  --pastel-green: #bbf7d0;
-  --pastel-blue: #bfdbfe;
-  --pair-bg: #f8f8fd;
-  --btn-default: #ffffff;
-  --badge-pass-bg: #dcfce7;
-  --badge-pass-text: #16a34a;
-  --badge-fail-bg: #fee2e2;
-  --badge-fail-text: #e53e3e;
+  --border: #e2e8f0;
+  --border-hover: #cbd5e1;
+  --accent: #6366f1;
+  --accent-light: #eef2ff;
+  --accent2: #8b5cf6;
+  --danger: #ef4444;
+  --danger-light: #fef2f2;
+  --success: #10b981;
+  --success-light: #ecfdf5;
+  --warn: #f59e0b;
+  --warn-light: #fffbeb;
+  --text: #1e293b;
+  --text-muted: #64748b;
+  --text-light: #94a3b8;
+  --sidebar: #1e1b4b;
+  --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04);
+  --shadow-md: 0 4px 6px -1px rgba(0,0,0,0.07), 0 2px 4px -2px rgba(0,0,0,0.05);
+  --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.08), 0 4px 6px -4px rgba(0,0,0,0.04);
+  --radius: 12px;
+  --radius-sm: 8px;
+  --radius-xs: 6px;
 }
 
 .dark {
-  --bg: #0f0f1a;
-  --card: #1a1a2e;
-  --border: #7070a0;
-  --shadow: 4px 4px 0px #7070a0;
-  --shadow-sm: 2px 2px 0px #7070a0;
-  --text: #e8e8f5;
-  --text-muted: #9090c0;
-  --sidebar: #0a0a14;
-  --stat1: #2d2060;
-  --stat2: #3d3010;
-  --stat3: #3d1010;
-  --stat4: #0d3020;
-  --pastel-purple: #2d2060;
-  --pastel-yellow: #3d3010;
-  --pastel-red: #3d1010;
-  --pastel-green: #0d3020;
-  --pastel-blue: #102040;
-  --pair-bg: #1a1a3e;
-  --btn-default: #252540;
-  --badge-pass-bg: #0d3020;
-  --badge-pass-text: #4ade80;
-  --badge-fail-bg: #3d1010;
-  --badge-fail-text: #f87171;
+  --bg: #0f172a;
+  --card: #1e293b;
+  --border: #334155;
+  --border-hover: #475569;
+  --accent-light: #1e1b4b;
+  --danger-light: #450a0a;
+  --success-light: #052e16;
+  --warn-light: #451a03;
+  --text: #f1f5f9;
+  --text-muted: #94a3b8;
+  --text-light: #64748b;
+  --sidebar: #020617;
+  --shadow: 0 1px 3px rgba(0,0,0,0.3);
+  --shadow-md: 0 4px 6px -1px rgba(0,0,0,0.3);
+  --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.4);
 }
 
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: 'Inter', system-ui, sans-serif;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* Neubrutalism card */
+/* Card */
 .nb-card {
   background: var(--card);
-  border: 2px solid var(--border);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
   box-shadow: var(--shadow);
-  border-radius: 8px;
 }
 
 .nb-card-sm {
   background: var(--card);
-  border: 2px solid var(--border);
-  box-shadow: var(--shadow-sm);
-  border-radius: 6px;
-}
-
-.nb-pair {
-  background: var(--pair-bg);
-  border: 2px solid var(--border);
-  box-shadow: var(--shadow-sm);
-  border-radius: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow);
 }
 
 /* Buttons */
 .nb-btn {
-  border: 2px solid var(--border);
-  box-shadow: var(--shadow-sm);
-  font-weight: 700;
-  transition: transform 0.1s, box-shadow 0.1s;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  font-weight: 600;
+  transition: all 0.15s ease;
   cursor: pointer;
+  box-shadow: var(--shadow);
 }
 .nb-btn:hover {
-  transform: translate(-1px, -1px);
-  box-shadow: 3px 3px 0px var(--border);
+  border-color: var(--border-hover);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
 }
 .nb-btn:active {
-  transform: translate(2px, 2px);
+  transform: translateY(0);
   box-shadow: none;
 }
 .nb-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
   transform: none;
-  box-shadow: var(--shadow-sm);
+  box-shadow: none;
 }
 
 /* Inputs */
 .nb-input {
-  border: 2px solid var(--border);
+  border: 1px solid var(--border);
   background: var(--card);
   color: var(--text);
-  border-radius: 6px;
-  padding: 6px 10px;
+  border-radius: var(--radius-xs);
+  padding: 8px 12px;
   font-size: 0.875rem;
   width: 100%;
   outline: none;
-  transition: box-shadow 0.1s;
+  transition: all 0.15s ease;
 }
 .nb-input:focus {
-  box-shadow: 3px 3px 0px var(--accent);
   border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
 }
 
 /* Table */
 .nb-table th {
   background: var(--bg);
-  border-bottom: 2px solid var(--border);
-  padding: 8px 12px;
-  font-size: 0.7rem;
-  font-weight: 800;
+  border-bottom: 1px solid var(--border);
+  padding: 10px 16px;
+  font-size: 0.75rem;
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.05em;
   color: var(--text-muted);
   text-align: left;
 }
 .nb-table td {
-  padding: 10px 12px;
+  padding: 12px 16px;
   font-size: 0.875rem;
-  border-bottom: 1px solid #d0d0e8;
+  border-bottom: 1px solid var(--border);
   color: var(--text);
 }
 .nb-table tr:last-child td { border-bottom: none; }
@@ -149,12 +132,19 @@ body {
 
 /* Badge */
 .nb-badge {
-  border: 2px solid var(--border);
-  font-weight: 700;
+  font-weight: 600;
   font-size: 0.7rem;
-  padding: 2px 8px;
-  border-radius: 4px;
+  padding: 3px 8px;
+  border-radius: 9999px;
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  border: none;
+}
+
+/* Pair card */
+.nb-pair {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
 }

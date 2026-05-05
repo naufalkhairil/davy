@@ -15,14 +15,10 @@ interface PairRow {
 }
 
 const emptyPair = (): PairRow => ({
-  src_table: "", tgt_table: "",
-  pk_col: "", tgt_pk_col: "",
-  numeric_col: "", tgt_numeric_col: "",
-  date_col: "", tgt_date_col: "",
+  src_table: "", tgt_table: "", pk_col: "", tgt_pk_col: "",
+  numeric_col: "", tgt_numeric_col: "", date_col: "", tgt_date_col: "",
   date_start: "", date_end: "",
 });
-
-const labelCls = "block text-xs font-black uppercase tracking-wide mb-1";
 
 export default function ValidationPage() {
   const { connections, fetch } = useConnStore();
@@ -35,8 +31,8 @@ export default function ValidationPage() {
   const [tgtOverrides, setTgtOverrides] = useState<Record<number, { pk: boolean; numeric: boolean; date: boolean }>>({});
   const [results, setResults] = useState<ValidationResult[] | null>(null);
   const [running, setRunning] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [progressLabel, setProgressLabel] = useState("");
+  const [srcProgress, setSrcProgress] = useState<{ pct: number; step: string }>({ pct: 0, step: "" });
+  const [tgtProgress, setTgtProgress] = useState<{ pct: number; step: string }>({ pct: 0, step: "" });
   const [error, setError] = useState<string | null>(null);
   const [schemaCache, setSchemaCache] = useState<Record<string, SchemaColumn[]>>({});
   const [openSchema, setOpenSchema] = useState<string | null>(null);
@@ -49,14 +45,9 @@ export default function ValidationPage() {
   const loadTables = async (connId: string, side: "src" | "tgt") => {
     if (!connId) { side === "src" ? setSrcTables([]) : setTgtTables([]); return; }
     setLoadingTables(p => ({ ...p, [side]: true }));
-    try {
-      const tables = await api.listTables(connId);
-      side === "src" ? setSrcTables(tables) : setTgtTables(tables);
-    } finally { setLoadingTables(p => ({ ...p, [side]: false })); }
+    try { const tables = await api.listTables(connId); side === "src" ? setSrcTables(tables) : setTgtTables(tables); }
+    finally { setLoadingTables(p => ({ ...p, [side]: false })); }
   };
-
-  const handleSrcConn = (id: string) => { setSrcId(id); loadTables(id, "src"); };
-  const handleTgtConn = (id: string) => { setTgtId(id); loadTables(id, "tgt"); };
 
   const updatePair = (i: number, k: keyof PairRow, v: string) =>
     setPairs(p => p.map((r, j) => j === i ? { ...r, [k]: v } : r));
@@ -66,25 +57,17 @@ export default function ValidationPage() {
     if (schemaCache[key] || schemaLoading[key]) return;
     setSchemaLoading(p => ({ ...p, [key]: true }));
     setSchemaFailed(p => ({ ...p, [key]: false }));
-    const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 8000));
     try {
-      const schema = await Promise.race([api.fetchSchema(connId, table), timeout]);
+      const schema = await Promise.race([api.fetchSchema(connId, table), new Promise<never>((_, rej) => setTimeout(() => rej(new Error("timeout")), 8000))]);
       setSchemaCache(p => ({ ...p, [key]: schema }));
-    } catch {
-      setSchemaFailed(p => ({ ...p, [key]: true }));
-    } finally {
-      setSchemaLoading(p => ({ ...p, [key]: false }));
-    }
+    } catch { setSchemaFailed(p => ({ ...p, [key]: true })); }
+    finally { setSchemaLoading(p => ({ ...p, [key]: false })); }
   };
 
   const handleTableSelect = (i: number, side: "src" | "tgt", table: string) => {
     updatePair(i, side === "src" ? "src_table" : "tgt_table", table);
-    if (!table) return;
-    fetchSchemaKey(side === "src" ? srcId : tgtId, table);
+    if (table) fetchSchemaKey(side === "src" ? srcId : tgtId, table);
   };
-
-  const addPair = () => setPairs(p => [...p, emptyPair()]);
-  const removePair = (i: number) => setPairs(p => p.filter((_, j) => j !== i));
 
   const toggleOverride = (i: number, field: "pk" | "numeric" | "date") => {
     setTgtOverrides(prev => {
@@ -103,7 +86,7 @@ export default function ValidationPage() {
   };
 
   const runAll = async () => {
-    setRunning(true); setResults(null); setProgress(0); setProgressLabel(""); setError(null);
+    setRunning(true); setResults(null); setSrcProgress({ pct: 0, step: "" }); setTgtProgress({ pct: 0, step: "" }); setError(null);
     try {
       const payload: TablePair[] = pairs.map(p => ({
         src_conn_id: srcId, tgt_conn_id: tgtId,
@@ -112,15 +95,14 @@ export default function ValidationPage() {
         numeric_col: p.numeric_col, ...(p.tgt_numeric_col ? { tgt_numeric_col: p.tgt_numeric_col } : {}),
         ...(p.date_col ? { date_col: p.date_col, ...(p.tgt_date_col ? { tgt_date_col: p.tgt_date_col } : {}), ...(p.date_start ? { date_start: p.date_start } : {}), ...(p.date_end ? { date_end: p.date_end } : {}) } : {}),
       }));
-      const res = await api.runValidation(payload, (pct, pair, step) => {
-        setProgress(pct);
-        setProgressLabel(`${pair} — ${step}`);
+      const res = await api.runValidation(payload, (pct, _pair, step, side) => {
+        if (side === "src") setSrcProgress({ pct, step });
+        else setTgtProgress({ pct, step });
       });
-      setProgress(100); setProgressLabel("Done");
-      setTimeout(() => { setResults(res); addRun(res, payload); setRunning(false); setProgress(0); setProgressLabel(""); }, 400);
+      setSrcProgress({ pct: 100, step: "Done" }); setTgtProgress({ pct: 100, step: "Done" });
+      setTimeout(() => { setResults(res); addRun(res, payload); setRunning(false); setSrcProgress({ pct: 0, step: "" }); setTgtProgress({ pct: 0, step: "" }); }, 400);
     } catch (e: unknown) {
-      setProgress(0); setProgressLabel("");
-      setRunning(false);
+      setSrcProgress({ pct: 0, step: "" }); setTgtProgress({ pct: 0, step: "" }); setRunning(false);
       const detail = (e as { response?: { data?: { detail?: string } }; message?: string })?.response?.data?.detail ?? (e as Error)?.message ?? "Unknown error";
       setError(String(detail));
     }
@@ -138,17 +120,10 @@ export default function ValidationPage() {
       const parsed: TablePair[] = data.pairs;
       if (!parsed?.length) { setError("JSON must contain a \"pairs\" array"); return; }
       setResults(null); setError(null);
-
-      // Fill connections from first pair
       const first = parsed[0];
-      setSrcId(first.src_conn_id);
-      setTgtId(first.tgt_conn_id);
-
-      // Load tables for both connections
-      try { const t = await api.listTables(first.src_conn_id); setSrcTables(t); } catch { setSrcTables([]); }
-      try { const t = await api.listTables(first.tgt_conn_id); setTgtTables(t); } catch { setTgtTables([]); }
-
-      // Fill pairs
+      setSrcId(first.src_conn_id); setTgtId(first.tgt_conn_id);
+      try { setSrcTables(await api.listTables(first.src_conn_id)); } catch { setSrcTables([]); }
+      try { setTgtTables(await api.listTables(first.tgt_conn_id)); } catch { setTgtTables([]); }
       setPairs(parsed.map(p => ({
         src_table: p.src_table, tgt_table: p.tgt_table,
         pk_col: p.pk_col, tgt_pk_col: p.tgt_pk_col || "",
@@ -156,60 +131,48 @@ export default function ValidationPage() {
         date_col: p.date_col || "", tgt_date_col: p.tgt_date_col || "",
         date_start: p.date_start || "", date_end: p.date_end || "",
       })));
-
-      // Set target overrides where applicable
       const overrides: Record<number, { pk: boolean; numeric: boolean; date: boolean }> = {};
       parsed.forEach((p, i) => {
-        const pk = !!p.tgt_pk_col;
-        const numeric = !!p.tgt_numeric_col;
-        const date = !!p.tgt_date_col;
+        const pk = !!p.tgt_pk_col, numeric = !!p.tgt_numeric_col, date = !!p.tgt_date_col;
         if (pk || numeric || date) overrides[i] = { pk, numeric, date };
       });
       setTgtOverrides(overrides);
-
-      // Fetch schemas for all tables (await so selects populate)
-      await Promise.all(parsed.flatMap(p => [
-        fetchSchemaKey(first.src_conn_id, p.src_table),
-        fetchSchemaKey(first.tgt_conn_id, p.tgt_table),
-      ]));
+      await Promise.all(parsed.flatMap(p => [fetchSchemaKey(first.src_conn_id, p.src_table), fetchSchemaKey(first.tgt_conn_id, p.tgt_table)]));
     } catch { setError("Invalid JSON file"); }
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-w-6xl">
       {/* Import */}
       <div className="flex justify-end">
-        <label className="nb-btn px-4 py-2 text-sm font-black rounded-lg cursor-pointer" style={{ background: "var(--card)", color: "var(--text)" }}>
+        <label className="nb-btn px-4 py-2 text-sm font-medium rounded-lg cursor-pointer" style={{ background: "var(--card)", color: "var(--text)" }}>
           ↑ Import JSON
           <input type="file" accept=".json" onChange={handleImport} className="hidden" />
         </label>
       </div>
 
-      {/* Import error (visible without connections selected) */}
       {error && !srcId && (
-        <div className="nb-card-sm flex items-start gap-2 px-4 py-3 max-w-2xl" style={{ background: "#fee2e2", borderColor: "var(--danger)" }}>
-          <span className="font-black flex-shrink-0" style={{ color: "var(--danger)" }}>✗</span>
-          <p className="text-sm font-mono break-all" style={{ color: "var(--danger)" }}>{error}</p>
-          <button onClick={() => setError(null)} className="ml-auto font-black text-lg leading-none flex-shrink-0" style={{ color: "var(--danger)" }}>×</button>
+        <div className="nb-card-sm flex items-center gap-2 px-4 py-3" style={{ background: "var(--danger-light)", borderColor: "var(--danger)" }}>
+          <span style={{ color: "var(--danger)" }}>✗</span>
+          <p className="text-sm flex-1" style={{ color: "var(--danger)" }}>{error}</p>
+          <button onClick={() => setError(null)} className="font-bold" style={{ color: "var(--danger)" }}>×</button>
         </div>
       )}
 
-      {/* Step 1 */}
+      {/* Step 1: Connections */}
       <div className="nb-card p-6">
-        <h2 className="text-xs font-black uppercase tracking-widest mb-4 pb-2" style={{ color: "var(--text-muted)", borderBottom: "2px solid var(--border)" }}>
-          1 — Select Connections
-        </h2>
-        <div className="grid grid-cols-2 gap-4">
+        <StepHeader step={1} title="Select Connections" />
+        <div className="grid grid-cols-2 gap-4 mt-4">
           <div>
-            <label className={labelCls} style={{ color: "var(--text-muted)" }}>Source Connection</label>
-            <select className="nb-input" value={srcId} onChange={e => handleSrcConn(e.target.value)}>
+            <Label>Source Connection</Label>
+            <select className="nb-input" value={srcId} onChange={e => { setSrcId(e.target.value); loadTables(e.target.value, "src"); }}>
               <option value="">Select…</option>
               {connections.map(c => <option key={c.id} value={c.id}>{c.name} ({c.type})</option>)}
             </select>
           </div>
           <div>
-            <label className={labelCls} style={{ color: "var(--text-muted)" }}>Target Connection</label>
-            <select className="nb-input" value={tgtId} onChange={e => handleTgtConn(e.target.value)}>
+            <Label>Target Connection</Label>
+            <select className="nb-input" value={tgtId} onChange={e => { setTgtId(e.target.value); loadTables(e.target.value, "tgt"); }}>
               <option value="">Select…</option>
               {connections.map(c => <option key={c.id} value={c.id}>{c.name} ({c.type})</option>)}
             </select>
@@ -217,19 +180,17 @@ export default function ValidationPage() {
         </div>
       </div>
 
-      {/* Step 2 */}
+      {/* Step 2: Table Pairs */}
       {srcId && tgtId && (
         <div className="nb-card p-6">
-          <div className="flex items-center justify-between mb-4 pb-2" style={{ borderBottom: "2px solid var(--border)" }}>
-            <h2 className="text-xs font-black uppercase tracking-widest" style={{ color: "var(--text-muted)" }}>
-              2 — Configure Table Pairs
-            </h2>
-            <button onClick={addPair} className="nb-btn text-xs px-3 py-1.5 rounded-md font-black" style={{ background: "var(--pastel-purple)", color: "var(--text)" }}>
+          <div className="flex items-center justify-between">
+            <StepHeader step={2} title="Configure Table Pairs" />
+            <button onClick={() => setPairs(p => [...p, emptyPair()])} className="nb-btn text-xs px-3 py-1.5 rounded-md font-medium" style={{ background: "var(--accent-light)", color: "var(--accent)" }}>
               + Add Pair
             </button>
           </div>
 
-          <div className="space-y-4">
+          <div className="space-y-4 mt-4">
             {pairs.map((p, i) => {
               const ov = tgtOverrides[i] ?? { pk: false, numeric: false, date: false };
               const srcSchemaKey = `${srcId}:${p.src_table}`;
@@ -237,58 +198,40 @@ export default function ValidationPage() {
               return (
                 <div key={i} className="nb-pair p-4 space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-black uppercase tracking-widest" style={{ color: "var(--accent)" }}>Pair {i + 1}</span>
+                    <span className="text-xs font-semibold" style={{ color: "var(--accent)" }}>Pair {i + 1}</span>
                     {pairs.length > 1 && (
-                      <button onClick={() => removePair(i)} className="nb-btn text-xs px-2 py-1 rounded font-black text-white" style={{ background: "var(--danger)", borderColor: "var(--danger)" }}>Remove</button>
+                      <button onClick={() => setPairs(p => p.filter((_, j) => j !== i))} className="text-xs font-medium" style={{ color: "var(--danger)" }}>Remove</button>
                     )}
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className={labelCls} style={{ color: "var(--text-muted)" }}>Source Table</label>
+                      <Label>Source Table</Label>
                       <select className="nb-input" value={p.src_table} onChange={e => handleTableSelect(i, "src", e.target.value)}>
                         <option value="">{loadingTables.src ? "Loading…" : "Select table…"}</option>
                         {srcTables.map(t => <option key={t} value={t}>{t}</option>)}
                       </select>
-                      {p.src_table && (
-                        <button onClick={() => fetchSchemaFor(srcId, p.src_table)} className="text-xs font-bold mt-1" style={{ color: "var(--accent)" }}>
-                          {openSchema === srcSchemaKey ? "▲ Hide schema" : "▼ View schema"}
-                        </button>
-                      )}
-                      {openSchema === srcSchemaKey && schemaCache[srcSchemaKey] && (
-                        <div className="mt-1 nb-card-sm p-2" style={{ background: "var(--card)" }}>
-                          <SchemaPreview columns={schemaCache[srcSchemaKey]} />
-                        </div>
-                      )}
+                      {p.src_table && <SchemaToggle schemaKey={srcSchemaKey} openSchema={openSchema} onToggle={() => fetchSchemaFor(srcId, p.src_table)} cache={schemaCache} />}
                     </div>
                     <div>
-                      <label className={labelCls} style={{ color: "var(--text-muted)" }}>Target Table</label>
+                      <Label>Target Table</Label>
                       <select className="nb-input" value={p.tgt_table} onChange={e => handleTableSelect(i, "tgt", e.target.value)}>
                         <option value="">{loadingTables.tgt ? "Loading…" : "Select table…"}</option>
                         {tgtTables.map(t => <option key={t} value={t}>{t}</option>)}
                       </select>
-                      {p.tgt_table && (
-                        <button onClick={() => fetchSchemaFor(tgtId, p.tgt_table)} className="text-xs font-bold mt-1" style={{ color: "var(--accent)" }}>
-                          {openSchema === tgtSchemaKey ? "▲ Hide schema" : "▼ View schema"}
-                        </button>
-                      )}
-                      {openSchema === tgtSchemaKey && schemaCache[tgtSchemaKey] && (
-                        <div className="mt-1 nb-card-sm p-2" style={{ background: "var(--card)" }}>
-                          <SchemaPreview columns={schemaCache[tgtSchemaKey]} />
-                        </div>
-                      )}
+                      {p.tgt_table && <SchemaToggle schemaKey={tgtSchemaKey} openSchema={openSchema} onToggle={() => fetchSchemaFor(tgtId, p.tgt_table)} cache={schemaCache} />}
                     </div>
                   </div>
 
                   {/* PK */}
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className={labelCls} style={{ color: "var(--text-muted)" }}>PK Column</label>
+                      <Label>PK Column</Label>
                       <ColSelect value={p.pk_col} onChange={v => updatePair(i, "pk_col", v)} cols={schemaCache[srcSchemaKey]} loading={schemaLoading[srcSchemaKey]} failed={schemaFailed[srcSchemaKey]} />
                     </div>
                     <div>
                       <div className="flex items-center gap-2 mb-1">
-                        <label className="text-xs font-black uppercase tracking-wide" style={{ color: "var(--text-muted)" }}>Target PK</label>
+                        <Label noMargin>Target PK</Label>
                         <OverrideToggle active={ov.pk} onClick={() => toggleOverride(i, "pk")} />
                       </div>
                       {ov.pk && <ColSelect value={p.tgt_pk_col} onChange={v => updatePair(i, "tgt_pk_col", v)} cols={schemaCache[tgtSchemaKey]} loading={schemaLoading[tgtSchemaKey]} failed={schemaFailed[tgtSchemaKey]} />}
@@ -298,12 +241,12 @@ export default function ValidationPage() {
                   {/* Numeric */}
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className={labelCls} style={{ color: "var(--text-muted)" }}>Numeric Column</label>
+                      <Label>Numeric Column</Label>
                       <ColSelect value={p.numeric_col} onChange={v => updatePair(i, "numeric_col", v)} cols={schemaCache[srcSchemaKey]} loading={schemaLoading[srcSchemaKey]} failed={schemaFailed[srcSchemaKey]} />
                     </div>
                     <div>
                       <div className="flex items-center gap-2 mb-1">
-                        <label className="text-xs font-black uppercase tracking-wide" style={{ color: "var(--text-muted)" }}>Target Numeric</label>
+                        <Label noMargin>Target Numeric</Label>
                         <OverrideToggle active={ov.numeric} onClick={() => toggleOverride(i, "numeric")} />
                       </div>
                       {ov.numeric && <ColSelect value={p.tgt_numeric_col} onChange={v => updatePair(i, "tgt_numeric_col", v)} cols={schemaCache[tgtSchemaKey]} loading={schemaLoading[tgtSchemaKey]} failed={schemaFailed[tgtSchemaKey]} />}
@@ -313,12 +256,12 @@ export default function ValidationPage() {
                   {/* Date */}
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className={labelCls} style={{ color: "var(--text-muted)" }}>Date Column <span className="font-normal normal-case">(optional)</span></label>
+                      <Label>Date Column (optional)</Label>
                       <ColSelect value={p.date_col} onChange={v => updatePair(i, "date_col", v)} cols={schemaCache[srcSchemaKey]} loading={schemaLoading[srcSchemaKey]} failed={schemaFailed[srcSchemaKey]} optional />
                     </div>
                     <div>
                       <div className="flex items-center gap-2 mb-1">
-                        <label className="text-xs font-black uppercase tracking-wide" style={{ color: "var(--text-muted)" }}>Target Date</label>
+                        <Label noMargin>Target Date</Label>
                         <OverrideToggle active={ov.date} onClick={() => toggleOverride(i, "date")} />
                       </div>
                       {ov.date && <ColSelect value={p.tgt_date_col} onChange={v => updatePair(i, "tgt_date_col", v)} cols={schemaCache[tgtSchemaKey]} loading={schemaLoading[tgtSchemaKey]} failed={schemaFailed[tgtSchemaKey]} optional />}
@@ -327,14 +270,8 @@ export default function ValidationPage() {
 
                   {p.date_col && (
                     <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className={labelCls} style={{ color: "var(--text-muted)" }}>Date Start</label>
-                        <input className="nb-input" type="date" value={p.date_start} onChange={e => updatePair(i, "date_start", e.target.value)} />
-                      </div>
-                      <div>
-                        <label className={labelCls} style={{ color: "var(--text-muted)" }}>Date End</label>
-                        <input className="nb-input" type="date" value={p.date_end} onChange={e => updatePair(i, "date_end", e.target.value)} />
-                      </div>
+                      <div><Label>Date Start</Label><input className="nb-input" type="date" value={p.date_start} onChange={e => updatePair(i, "date_start", e.target.value)} /></div>
+                      <div><Label>Date End</Label><input className="nb-input" type="date" value={p.date_end} onChange={e => updatePair(i, "date_end", e.target.value)} /></div>
                     </div>
                   )}
                 </div>
@@ -343,61 +280,72 @@ export default function ValidationPage() {
           </div>
 
           <div className="mt-5">
-            <button
-              onClick={runAll}
-              disabled={running || !canRun}
-              className="nb-btn px-6 py-2.5 text-sm text-white rounded-lg font-black"
-              style={{ background: "var(--accent)" }}
-            >
+            <button onClick={runAll} disabled={running || !canRun}
+              className="nb-btn px-6 py-2.5 text-sm text-white rounded-lg font-medium" style={{ background: "var(--accent)" }}>
               {running ? "Running…" : "▶ Run Validation"}
             </button>
             {running && (
-              <div className="mt-3 max-w-sm">
-                <div className="flex justify-between text-xs font-bold mb-1" style={{ color: "var(--text-muted)" }}>
-                  <span>{progressLabel || "Starting…"}</span><span>{Math.round(progress)}%</span>
-                </div>
-                <div className="h-3 rounded-sm overflow-hidden" style={{ background: "#d0d0e8", border: "2px solid var(--border)" }}>
-                  <div className="h-full transition-all duration-300" style={{ width: `${progress}%`, background: "var(--accent)" }} />
-                </div>
+              <div className="mt-3 max-w-sm space-y-2">
+                <ProgressBar label="Source" pct={srcProgress.pct} step={srcProgress.step} />
+                <ProgressBar label="Target" pct={tgtProgress.pct} step={tgtProgress.step} />
               </div>
             )}
             {error && (
-              <div className="mt-3 nb-card-sm flex items-start gap-2 px-4 py-3 max-w-2xl" style={{ background: "#fee2e2", borderColor: "var(--danger)" }}>
-                <span className="font-black flex-shrink-0" style={{ color: "var(--danger)" }}>✗</span>
-                <p className="text-sm font-mono break-all" style={{ color: "var(--danger)" }}>{error}</p>
-                <button onClick={() => setError(null)} className="ml-auto font-black text-lg leading-none flex-shrink-0" style={{ color: "var(--danger)" }}>×</button>
+              <div className="mt-3 nb-card-sm flex items-center gap-2 px-4 py-3 max-w-2xl" style={{ background: "var(--danger-light)" }}>
+                <span style={{ color: "var(--danger)" }}>✗</span>
+                <p className="text-sm flex-1 font-mono" style={{ color: "var(--danger)" }}>{error}</p>
+                <button onClick={() => setError(null)} className="font-bold" style={{ color: "var(--danger)" }}>×</button>
               </div>
             )}
           </div>
         </div>
       )}
 
-      {/* Step 3 */}
+      {/* Step 3: Results */}
       {results && (
         <div className="nb-card p-6">
-          <div className="flex items-center justify-between mb-4 pb-2" style={{ borderBottom: "2px solid var(--border)" }}>
-            <h2 className="text-xs font-black uppercase tracking-widest" style={{ color: "var(--text-muted)" }}>3 — Results</h2>
-            <span className="text-xs font-bold" style={{ color: "var(--text-muted)" }}>Saved to Reports</span>
+          <StepHeader step={3} title="Results" />
+          <div className="mt-4">
+            <ValidationResults results={results} />
           </div>
-          <ValidationResults results={results} />
         </div>
       )}
     </div>
   );
 }
 
+function ProgressBar({ label, pct, step }: { label: string; pct: number; step: string }) {
+  return (
+    <div>
+      <div className="flex justify-between text-xs mb-1" style={{ color: "var(--text-muted)" }}>
+        <span><span className="font-medium">{label}</span>{step ? ` — ${step}` : " — Starting…"}</span>
+        <span>{pct}%</span>
+      </div>
+      <div className="h-2 rounded-full overflow-hidden" style={{ background: "var(--border)" }}>
+        <div className="h-full rounded-full transition-all duration-300" style={{ width: `${pct}%`, background: "var(--accent)" }} />
+      </div>
+    </div>
+  );
+}
+
+function StepHeader({ step, title }: { step: number; title: string }) {
+  return (
+    <div className="flex items-center gap-3">
+      <span className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-white" style={{ background: "var(--accent)" }}>{step}</span>
+      <h2 className="text-sm font-semibold" style={{ color: "var(--text)" }}>{title}</h2>
+    </div>
+  );
+}
+
+function Label({ children, noMargin }: { children: React.ReactNode; noMargin?: boolean }) {
+  return <label className={`block text-xs font-medium ${noMargin ? "" : "mb-1.5"}`} style={{ color: "var(--text-muted)" }}>{children}</label>;
+}
+
 function OverrideToggle({ active, onClick }: { active: boolean; onClick: () => void }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="nb-btn text-xs px-2 py-0.5 rounded font-black"
-      style={{
-        background: active ? "var(--accent)" : "#fff",
-        color: active ? "#fff" : "#6b6b8a",
-        borderColor: active ? "var(--accent)" : "var(--border)",
-      }}
-    >
+    <button type="button" onClick={onClick}
+      className="text-xs px-2 py-0.5 rounded-full font-medium transition-all"
+      style={{ background: active ? "var(--accent)" : "var(--bg)", color: active ? "#fff" : "var(--text-muted)", border: `1px solid ${active ? "var(--accent)" : "var(--border)"}` }}>
       {active ? "custom ✓" : "same as src"}
     </button>
   );
@@ -418,8 +366,23 @@ function ColSelect({ value, onChange, cols, optional, loading, failed }: {
       </select>
     );
   }
+  return <input className="nb-input" value={value} onChange={e => onChange(e.target.value)}
+    placeholder={failed ? "Schema timed out — type column name" : optional ? "optional" : "e.g. id"} />;
+}
+
+function SchemaToggle({ schemaKey, openSchema, onToggle, cache }: {
+  schemaKey: string; openSchema: string | null; onToggle: () => void; cache: Record<string, SchemaColumn[]>;
+}) {
   return (
-    <input className="nb-input" value={value} onChange={e => onChange(e.target.value)}
-      placeholder={failed ? "Schema timed out — type column name" : optional ? "optional" : "e.g. id"} />
+    <>
+      <button onClick={onToggle} className="text-xs font-medium mt-1" style={{ color: "var(--accent)" }}>
+        {openSchema === schemaKey ? "▲ Hide schema" : "▼ View schema"}
+      </button>
+      {openSchema === schemaKey && cache[schemaKey] && (
+        <div className="mt-1 p-2 rounded-lg" style={{ background: "var(--bg)", border: "1px solid var(--border)" }}>
+          <SchemaPreview columns={cache[schemaKey]} />
+        </div>
+      )}
+    </>
   );
 }
