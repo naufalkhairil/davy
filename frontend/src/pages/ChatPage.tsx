@@ -176,12 +176,12 @@ function SideResults({ label, info }: { label: string; info: ChatSideInfo }) {
   );
 }
 
-export default function ChatPage({ enabled = true }: { enabled?: boolean }) {
+export default function ChatPage({ enabled = true, disabledReason }: { enabled?: boolean; disabledReason?: string | null }) {
   if (!enabled) {
     return (
       <div className="nb-card p-10 text-center">
         <p className="text-sm font-bold" style={{ color: "var(--text-muted)" }}>
-          Chat is disabled. Set <code>OPENAI_API_KEY</code> and <code>OPENAI_BASE_URL</code> environment variables on the backend to enable this feature.
+          {disabledReason ?? "Chat is disabled. Set GEMINI_API_KEY or OPENAI_API_KEY in the backend .env file to enable this feature."}
         </p>
       </div>
     );

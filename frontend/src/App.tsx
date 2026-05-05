@@ -41,10 +41,10 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
   "/chat": { title: "Chat", subtitle: "Ask questions about your data in natural language" },
 };
 
-function Layout({ collapsed, setCollapsed, dark, setDark, chatEnabled }: {
+function Layout({ collapsed, setCollapsed, dark, setDark, chatEnabled, chatReason }: {
   collapsed: boolean; setCollapsed: (v: boolean) => void;
   dark: boolean; setDark: (v: boolean) => void;
-  chatEnabled: boolean;
+  chatEnabled: boolean; chatReason: string | null;
 }) {
   const location = useLocation();
   const meta = PAGE_META[location.pathname] ?? (
@@ -144,7 +144,7 @@ function Layout({ collapsed, setCollapsed, dark, setDark, chatEnabled }: {
             <Route path="/validate" element={<ValidationPage />} />
             <Route path="/connections" element={<ConnectionsPage />} />
             <Route path="/reports" element={<ReportsPage />} />
-            <Route path="/chat" element={<ChatPage enabled={chatEnabled} />} />
+            <Route path="/chat" element={<ChatPage enabled={chatEnabled} disabledReason={chatReason} />} />
             <Route path="/run/:id" element={<RunDetailPage />} />
           </Routes>
         </main>
@@ -157,18 +157,19 @@ export default function App() {
   const [collapsed, setCollapsed] = useState(false);
   const [dark, setDark] = useState(() => window.matchMedia("(prefers-color-scheme: dark)").matches);
   const [chatEnabled, setChatEnabled] = useState(false);
+  const [chatReason, setChatReason] = useState<string | null>(null);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
   }, [dark]);
 
   useEffect(() => {
-    chatStatus().then(setChatEnabled).catch(() => setChatEnabled(false));
+    chatStatus().then(s => { setChatEnabled(s.enabled); setChatReason(s.reason); }).catch(() => setChatEnabled(false));
   }, []);
 
   return (
     <BrowserRouter>
-      <Layout collapsed={collapsed} setCollapsed={setCollapsed} dark={dark} setDark={setDark} chatEnabled={chatEnabled} />
+      <Layout collapsed={collapsed} setCollapsed={setCollapsed} dark={dark} setDark={setDark} chatEnabled={chatEnabled} chatReason={chatReason} />
     </BrowserRouter>
   );
 }

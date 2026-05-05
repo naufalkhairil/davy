@@ -2,8 +2,8 @@ import json
 import os
 from cryptography.fernet import Fernet
 
-KEY_FILE = ".davy.key"
-CONN_FILE = ".davy_connections.json"
+KEY_FILE = os.environ.get("DAVY_KEY_FILE", ".davy.key")
+CONN_FILE = os.environ.get("DAVY_CONN_FILE", ".davy_connections.json")
 
 
 def _get_fernet() -> Fernet:
