@@ -54,27 +54,52 @@ function ResultComparison({ source, target }: { source: ChatSideInfo; target: Ch
   const srcCols = source.results.length ? Object.keys(source.results[0]) : [];
   const tgtCols = target.results.length ? Object.keys(target.results[0]) : [];
   const commonCols = srcCols.filter(c => tgtCols.includes(c));
-  const onlyInSrc = srcCols.filter(c => !tgtCols.includes(c));
-  const onlyInTgt = tgtCols.filter(c => !srcCols.includes(c));
 
   const rowCountMatch = source.results.length === target.results.length;
   const maxRows = Math.min(source.results.length, target.results.length);
 
+  const normalizeCell = (v: unknown): string => {
+    const s = String(v ?? "").trim();
+    const n = Number(s);
+    if (s !== "" && !isNaN(n)) return String(n);
+    return s;
+  };
+
+  const sortRows = (rows: Record<string, unknown>[]) =>
+    [...rows].sort((a, b) => {
+      for (const col of commonCols) {
+        const av = normalizeCell(a[col]), bv = normalizeCell(b[col]);
+        if (av < bv) return -1;
+        if (av > bv) return 1;
+      }
+      return 0;
+    });
+
+  const srcSorted = sortRows(source.results);
+  const tgtSorted = sortRows(target.results);
+
   let matchedCells = 0;
+  let warnCells = 0;
   let totalCells = 0;
   const colDiffs: Record<string, number> = {};
   for (const col of commonCols) {
     colDiffs[col] = 0;
     for (let i = 0; i < maxRows; i++) {
       totalCells++;
-      const sv = String(source.results[i][col] ?? "");
-      const tv = String(target.results[i][col] ?? "");
-      if (sv === tv) matchedCells++;
+      const sv = normalizeCell(srcSorted[i][col]);
+      const tv = normalizeCell(tgtSorted[i][col]);
+      const sn = Number(sv), tn = Number(tv);
+      if (sv === tv) { matchedCells++; }
+      else if (!isNaN(sn) && !isNaN(tn) && Math.abs(sn - tn) < 10) { warnCells++; colDiffs[col]++; }
       else colDiffs[col]++;
     }
   }
   const matchPct = totalCells ? Math.round((matchedCells / totalCells) * 100) : 0;
-  const allMatch = rowCountMatch && matchPct === 100 && !onlyInSrc.length && !onlyInTgt.length;
+  const hasError = matchedCells + warnCells < totalCells;
+  const hasWarn = !hasError && warnCells > 0;
+  const cellColor = !hasError && !hasWarn ? "var(--success, #16a34a)" : hasWarn ? "var(--warn, #d97706)" : "var(--danger, #dc2626)";
+  const cellIcon = !hasError && !hasWarn ? "✓" : hasWarn ? "⚠" : "✗";
+  const allMatch = rowCountMatch && !hasError && !hasWarn && srcCols.length === tgtCols.length;
 
   return (
     <div className="nb-card p-5 space-y-3">
@@ -94,14 +119,14 @@ function ResultComparison({ source, target }: { source: ChatSideInfo; target: Ch
         </div>
         <div className="nb-card px-3 py-2">
           <span className="text-xs font-black block" style={{ color: "var(--text-muted)" }}>Columns</span>
-          <span className="font-black" style={{ color: !onlyInSrc.length && !onlyInTgt.length ? "var(--success, #16a34a)" : "var(--danger, #dc2626)" }}>
-            {commonCols.length} common{onlyInSrc.length ? `, ${onlyInSrc.length} only in src` : ""}{onlyInTgt.length ? `, ${onlyInTgt.length} only in tgt` : ""} {!onlyInSrc.length && !onlyInTgt.length ? "✓" : "✗"}
+          <span className="font-black" style={{ color: srcCols.length === tgtCols.length ? "var(--success, #16a34a)" : "var(--danger, #dc2626)" }}>
+            {srcCols.length} vs {tgtCols.length} {srcCols.length === tgtCols.length ? "✓" : "✗"}
           </span>
         </div>
         <div className="nb-card px-3 py-2">
           <span className="text-xs font-black block" style={{ color: "var(--text-muted)" }}>Cell Match</span>
-          <span className="font-black" style={{ color: matchPct === 100 ? "var(--success, #16a34a)" : "var(--danger, #dc2626)" }}>
-            {matchPct}% ({matchedCells}/{totalCells}) {matchPct === 100 ? "✓" : "✗"}
+          <span className="font-black" style={{ color: cellColor }}>
+            {matchPct}% ({matchedCells}/{totalCells}) {cellIcon}
           </span>
         </div>
       </div>
@@ -151,12 +176,12 @@ function SideResults({ label, info }: { label: string; info: ChatSideInfo }) {
   );
 }
 
-export default function ChatPage({ enabled = true }: { enabled?: boolean }) {
+export default function ChatPage({ enabled = true, disabledReason }: { enabled?: boolean; disabledReason?: string | null }) {
   if (!enabled) {
     return (
       <div className="nb-card p-10 text-center">
         <p className="text-sm font-bold" style={{ color: "var(--text-muted)" }}>
-          Chat is disabled. Set <code>OPENAI_API_KEY</code> and <code>OPENAI_BASE_URL</code> environment variables on the backend to enable this feature.
+          {disabledReason ?? "Chat is disabled. Set GEMINI_API_KEY or OPENAI_API_KEY in the backend .env file to enable this feature."}
         </p>
       </div>
     );

@@ -54,4 +54,4 @@ export const chatExecute = (src_sql: string, src_connection_id: string, tgt_sql:
   api.post<ChatExecuteResponse>("/chat/execute", { src_sql, src_connection_id, tgt_sql, tgt_connection_id }).then(r => r.data);
 export const chatFix = (p: { question: string; src_connection_id: string; src_table: string; src_failed_sql: string; src_error: string; tgt_connection_id: string; tgt_table: string; tgt_failed_sql: string; tgt_error: string }) =>
   api.post<ChatExecuteResponse>("/chat/fix", p).then(r => r.data);
-export const chatStatus = () => api.get<{ enabled: boolean }>("/chat/status").then(r => r.data.enabled);
+export const chatStatus = () => api.get<{ enabled: boolean; reason: string | null }>("/chat/status").then(r => r.data);

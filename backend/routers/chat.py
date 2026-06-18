@@ -16,6 +16,30 @@ DB_TYPE_LABELS = {
 }
 
 
+def _get_llm_client() -> tuple[OpenAI, str]:
+    """Return (OpenAI client, model) from env. Supports OpenAI or Gemini."""
+    gemini_key = os.environ.get("GEMINI_API_KEY", "")
+    openai_key = os.environ.get("OPENAI_API_KEY", "")
+
+    if gemini_key:
+        base_url = os.environ.get("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/")
+        model = os.environ.get("AI_MODEL", "gemini-2.0-flash")
+        return OpenAI(api_key=gemini_key, base_url=base_url), model
+    elif openai_key:
+        base_url = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1")
+        model = os.environ.get("AI_MODEL", "gpt-4o-mini")
+        return OpenAI(api_key=openai_key, base_url=base_url), model
+    else:
+        raise HTTPException(400, "Set GEMINI_API_KEY or OPENAI_API_KEY in .env")
+
+DB_TYPE_LABELS = {
+    "mysql": "MySQL",
+    "postgres": "PostgreSQL",
+    "bigquery": "Google BigQuery",
+    "databricks": "Databricks SQL",
+}
+
+
 class SideInfo(BaseModel):
     sql: str = ""
     row_count: int | None = None
@@ -65,15 +89,19 @@ def _get_conn(conn_id: str) -> dict:
     raise HTTPException(404, "Connection not found")
 
 
+def _clean_sql(raw: str) -> str:
+    import re
+    sql = re.sub(r"<thought>.*?</thought>", "", raw, flags=re.DOTALL).strip()
+    if sql.startswith("```"):
+        sql = "\n".join(sql.split("\n")[1:])
+    if sql.endswith("```"):
+        sql = sql[: sql.rfind("```")].strip()
+    return sql.strip()
+
+
 def _generate_sql(question: str, config: dict, table: str, schema_rows: list[dict]) -> str:
-    openai_base_url = os.environ.get("OPENAI_BASE_URL", "")
-    if not openai_base_url:
-        raise HTTPException(400, "OPENAI_BASE_URL environment variable is not set")
-
-    api_key = os.environ.get("OPENAI_API_KEY", "")
-    if not api_key:
-        raise HTTPException(400, "OPENAI_API_KEY environment variable is not set")
-
+    client, model = _get_llm_client()
+    # print(f"Using AI model: {model}")
     schema_desc = "\n".join(f"  {r['column_name']} {r['data_type']} (nullable: {r.get('is_nullable', 'unknown')})" for r in schema_rows)
     db_label = DB_TYPE_LABELS.get(config["type"], config["type"])
     qualified_table = f"{config.get('schema', '')}.{table}" if config.get("schema") else table
@@ -90,21 +118,15 @@ def _generate_sql(question: str, config: dict, table: str, schema_rows: list[dic
         f"- Only reference columns that exist in the schema above."
     )
 
-    client = OpenAI(base_url=openai_base_url, api_key=api_key)
     resp = client.chat.completions.create(
-        model="kr/claude-sonnet-4.5",
+        model=model,
         messages=[
             {"role": "system", "content": system},
             {"role": "user", "content": question},
         ],
         temperature=0,
     )
-    sql = resp.choices[0].message.content.strip()
-    if sql.startswith("```"):
-        sql = "\n".join(sql.split("\n")[1:])
-    if sql.endswith("```"):
-        sql = sql[: sql.rfind("```")].strip()
-    return sql
+    return _clean_sql(resp.choices[0].message.content)
 
 
 def _preview_one(question: str, conn_id: str, table: str) -> SideInfo:
@@ -189,14 +211,15 @@ def chat_execute(body: ChatExecuteRequest):
 
 @router.get("/status")
 def chat_status():
-    return {"enabled": bool(os.environ.get("OPENAI_API_KEY")) and bool(os.environ.get("OPENAI_BASE_URL"))}
+    if os.environ.get("GEMINI_API_KEY"):
+        return {"enabled": True, "reason": None}
+    if os.environ.get("OPENAI_API_KEY"):
+        return {"enabled": True, "reason": None}
+    return {"enabled": False, "reason": "Set GEMINI_API_KEY or OPENAI_API_KEY in the backend .env file to enable the Chat feature."}
 
 
 def _fix_sql(question: str, config: dict, table: str, failed_sql: str, error_message: str) -> str:
-    openai_base_url = os.environ.get("OPENAI_BASE_URL", "")
-    api_key = os.environ.get("OPENAI_API_KEY", "")
-    if not openai_base_url or not api_key:
-        raise HTTPException(400, "OPENAI_BASE_URL and OPENAI_API_KEY must be set")
+    client, model = _get_llm_client()
 
     connector = get_connector(config)
     try:
@@ -220,9 +243,8 @@ def _fix_sql(question: str, config: dict, table: str, failed_sql: str, error_mes
         f"- Only reference columns that exist in the schema above."
     )
 
-    client = OpenAI(base_url=openai_base_url, api_key=api_key)
     resp = client.chat.completions.create(
-        model="kr/claude-sonnet-4.5",
+        model=model,
         messages=[
             {"role": "system", "content": system},
             {"role": "user", "content": question},
@@ -231,12 +253,7 @@ def _fix_sql(question: str, config: dict, table: str, failed_sql: str, error_mes
         ],
         temperature=0,
     )
-    sql = resp.choices[0].message.content.strip()
-    if sql.startswith("```"):
-        sql = "\n".join(sql.split("\n")[1:])
-    if sql.endswith("```"):
-        sql = sql[: sql.rfind("```")].strip()
-    return sql
+    return _clean_sql(resp.choices[0].message.content)
 
 
 def _fix_and_execute(question: str, conn_id: str, table: str, failed_sql: str, error_message: str) -> SideInfo:

@@ -27,6 +27,9 @@ A new **Chat** page lets you ask natural language questions about your data. Typ
 #### Results Page
 ![Results](docs/results.png)
 
+#### Chat Page
+![Chat](docs/chat_feature.gif)
+
 ---
 
 ## Features

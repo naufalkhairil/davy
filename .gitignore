@@ -1,6 +1,7 @@
 *.csv
 *.pat
 *.key
+*.env
 
 credentials.json
 .davy_connections.json
